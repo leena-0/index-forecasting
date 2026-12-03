@@ -21,16 +21,21 @@ def from_notices(args):
     import yaml
     from dotenv import load_dotenv
 
-    from src.pipeline import legacy
+    from src.constituent_validation import load_calendar
+    from src.pipeline import legacy, official
 
     load_dotenv(REPO / ".env", override=False)
     with open(args.config, encoding="utf-8") as f:
         cfg = yaml.safe_load(f)
-    legacy_dir = cfg.get("legacy_dir") or os.environ.get("LEGACY_DATA_DIR")
-    if not legacy_dir:
-        print("configs/pipeline.yaml의 legacy_dir 또는 환경변수 LEGACY_DATA_DIR를 설정하세요.", file=sys.stderr)
-        return 1
-    events = legacy.load(legacy_dir, cfg["as_of"], cfg["placeholder_announce"])["events"]
+    if cfg["data_source"] == "openapi":  # 공식 구성종목 스냅샷의 변화 (src/pipeline/official.py)
+        calendar = load_calendar(REPO / cfg["openapi_dir"] / "kosdaq_index")
+        events = official.load(cfg["constituents"], calendar, cfg["as_of"], REPO)["events"]
+    else:
+        legacy_dir = cfg.get("legacy_dir") or os.environ.get("LEGACY_DATA_DIR")
+        if not legacy_dir:
+            print("configs/pipeline.yaml의 legacy_dir 또는 환경변수 LEGACY_DATA_DIR를 설정하세요.", file=sys.stderr)
+            return 1
+        events = legacy.load(legacy_dir, cfg["as_of"], cfg["placeholder_announce"])["events"]
     notices_path = Path(args.notices)
     collected_at = args.collected_at or dt.datetime.fromtimestamp(notices_path.stat().st_mtime).astimezone() \
         .isoformat(timespec="seconds")
@@ -65,7 +70,7 @@ def main(argv=None):
                         help="from-notices: 공지 목록을 얻은 방식")
     parser.add_argument("--collected-at", default=None, help="from-notices: 수집 일시 (기본: 공지 목록 파일 수정 시각)")
     parser.add_argument("--config", default=str(REPO / "configs" / "pipeline.yaml"),
-                        help="from-notices: 구성종목 이벤트를 읽을 설정 (legacy_dir, as_of)")
+                        help="from-notices: 구성종목 이벤트를 만들 설정 (data_source, constituents, as_of)")
     args = parser.parse_args(argv)
     try:
         if args.command == "from-notices":

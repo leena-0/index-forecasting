@@ -1,15 +1,26 @@
 # 파이프라인 설정 (src/pipeline). 항목 설명은 docs/PIPELINE.md
 
 # 데이터 출처
-#   dev_legacy = 기존 수집 데이터만 (가격은 네이버 수정주가)
+#   dev_legacy = 기존 수집 데이터만 (가격은 네이버 수정주가, 구성종목은 pykrx)
 #   openapi    = 가격·지수는 KRX Open API(data/raw/openapi, python -m src.krxapi collect),
-#                구성종목·이벤트는 기존 데이터 — Open API가 구성종목을 주지 않음
-# 어느 쪽이든 구성종목이 기존 개발용 데이터라 결과 수치는 보고하지 않는다
+#                구성종목·이벤트는 공식 구성종목 스냅샷과 공지 목록(constituents) — Open API가 구성종목을 주지 않음
 data_source: openapi
 # 기존 데이터 폴더(kosdaq150_forecast/data). 비워 두면 환경변수 LEGACY_DATA_DIR(.env 가능)를 쓴다
+# dev_legacy에서는 필수, openapi에서는 선택 — 유가증권 이전 상장(moved)과 상장폐지(ended) 구분에만 쓴다
 legacy_dir: null
 # Open API 수집 폴더 (data_source: openapi일 때)
 openapi_dir: data/raw/openapi
+
+# 구성종목 이력 (data_source: openapi일 때, src/pipeline/official.py, docs/CONSTITUENT_VALIDATION.md)
+constituents:
+  # KRX 화면에서 손으로 내려받은 구성종목 파일 kosdaq150_YYYY-MM-DD.xlsx (변경 적용일과 그 전 거래일)
+  snapshot_dir: data/manual/krx_constituents
+  # 지수 공지 목록 — 이벤트 유형(정기변경 / 수시변경)을 적용일의 공지 변경유형에서 가져온다
+  notices_path: data/manual/events/kosdaq150_changes_2015_2025.csv
+  # 특례편입: 정기변경 공지일에 함께 적용돼 공지 목록의 변경유형으로 구분되지 않는다
+  special_inclusions:
+    - {ticker: "192080", effective_date: "2015-12-11", source: "KRX 보도자료 (2026-12-03 확인)"}  # 더블유게임즈
+    - {ticker: "265520", effective_date: "2017-06-09", source: "KRX 보도자료 (2026-12-03 확인)"}  # AP시스템
 # 이전 5.4 규칙의 가격 기준 변경일 판정(corp_action). openapi는 KRX 기준가로 수익률을 계산하므로(CLAUDE.md 5.4)
 # 이 판정은 비교·검증용 표시로만 남고 타깃·특성 계산에는 쓰지 않는다
 #   ratio = 시가 / 전일 종가 가 ratio > 1 + gap_limit 또는 ratio < 1 − gap_limit (기본 1.3 / 0.7, 가격제한폭 ±30% 밖)
@@ -19,7 +30,8 @@ corporate_action:
   shares_ratio: 1.5
 
 # 데이터 기준일. 이후 데이터는 잘라낸다 (CLAUDE.md 2.3)
-# 정식 값은 2025년 마지막 거래일 — 기존 데이터는 2024-12-30까지라 개발용으로 이 값을 쓴다
+# 원래 계획은 2025년 마지막 거래일. 공식 구성종목 스냅샷은 2025-12-12까지 있지만, 슬라이딩 윈도우
+# 분할(CLAUDE.md 4.1, 테스트 2020~2024)을 바꾸지 않으려고 2024-12-30을 유지한다 (2026-12-03, #55)
 as_of: "2024-12-30"
 
 # 고정 분할 (CLAUDE.md 4.1). 테스트 = val_end 다음 날 ~ as_of

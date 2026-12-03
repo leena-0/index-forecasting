@@ -1,7 +1,7 @@
 """KRX Open API 수집 데이터(data/raw/openapi) → 공통 형식 (data_source = openapi).
 
 가격·거래량·거래대금·시가총액·상장주식수와 지수는 Open API(공식 경로)에서, 구성종목·이벤트는
-Open API가 제공하지 않으므로 당분간 기존 개발용 데이터(legacy)에서 가져온다 → 결과는 여전히 개발용.
+Open API가 제공하지 않으므로 손으로 내려받은 공식 구성종목 스냅샷과 공지 목록에서 만든다 (official.py).
 
 공통 형식은 legacy.load()와 같고 다음이 추가된다.
   prices.cmp_prevdd_prc KRX 전일 대비(CMPPREVDD_PRC)를 숫자로 변환한 값
@@ -15,8 +15,9 @@ Open API가 제공하지 않으므로 당분간 기존 개발용 데이터(legac
   prices.share_lag     기준가 하락 뒤 아직 반영되지 않은 상장주식수 변화 (로그, 0이면 시차 없음). add_share_lag 참고
   prices.value         거래대금
   prices.corp_action   기존 1.3/0.7·주식 수 1.5배 규칙. 기준가 방식과 비교하는 검증용 플래그
-  early_end            universe(구성종목 이력에 나온 종목) 중 코스닥 데이터가 as_of 전에 끝나는 종목
+  early_end            universe(구성종목 이력에 나온 종목) 중 코스닥 데이터가 구성종목 이력 끝 전에 끝나는 종목
                        kind = moved(기존 데이터는 계속됨 → 유가증권 이전 상장 추정) / ended(같이 끝남 → 상장폐지 추정)
+                       / unknown(legacy_dir이 없어 구분하지 않음). 이 구분은 제외 건수 보고에만 쓴다
   index                코스닥 150 지수 일별 (date, open, high, low, close, volume, value, mcap)
   listing              종목별 상장일 (ticker, list_date) — 월말 종목기본정보(kosdaq_basic)에서
 """
@@ -25,7 +26,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from . import legacy
+from src.constituent_validation import load_calendar
+
+from . import legacy, official
 
 INDEX_NAME = "코스닥 150"
 COLS = {"TDD_OPNPRC": "open", "TDD_HGPRC": "high", "TDD_LWPRC": "low", "TDD_CLSPRC": "close",
@@ -132,7 +135,9 @@ def add_share_lag(prices):
     return prices.assign(share_lag=out)
 
 
-def load(openapi_dir, legacy_dir, as_of, placeholder_announce="effective", gap_limit=0.30, shares_ratio=1.5):
+def load(openapi_dir, constituents_cfg, as_of, gap_limit=0.30, shares_ratio=1.5, legacy_dir=None, repo=Path(".")):
+    """constituents_cfg: configs/pipeline.yaml의 constituents (official.load). legacy_dir는 early_end의
+    moved/ended 구분에만 쓴다 (기존 데이터 가격이 코스닥 데이터보다 오래 이어지는지)."""
     d = Path(openapi_dir)
     as_of = pd.Timestamp(as_of)
 
@@ -161,21 +166,25 @@ def load(openapi_dir, legacy_dir, as_of, placeholder_announce="effective", gap_l
     prices.loc[halt, PRICE_COLS] = np.nan
     prices = flag_corp_actions(prices, gap_limit, shares_ratio)
 
-    old = legacy.load(legacy_dir, as_of, placeholder_announce)
-    members, events = old["members"], old["events"]
-    last_member_day = members["date"].max()
+    # 스냅샷 판정에는 as_of로 자르지 않은 거래일 달력을 쓴다 (as_of 뒤 스냅샷으로 as_of까지의 구성종목을 확인)
+    hist = official.load(constituents_cfg, load_calendar(d / "kosdaq_index"), as_of, repo)
+    members, events = hist["members"], hist["events"]
+    last_member_day = hist["members_until"]
 
     universe = sorted(set(members["ticker"]))
     k_last = prices.groupby("ticker")["date"].max()
-    l_last = old["prices"].groupby("ticker")["date"].max()
+    l_last = legacy.load(legacy_dir, as_of)["prices"].groupby("ticker")["date"].max() if legacy_dir else None
     end = min(calendar[-1], last_member_day)
     rows = []
     for t in universe:
         kl = k_last.get(t)
         if kl is None or kl < end:
-            ll = l_last.get(t)
-            moved = ll is not None and (kl is None or ll > kl + pd.Timedelta(days=MOVED_GAP_DAYS))
-            kind = "moved" if moved else "ended"
+            if l_last is None:
+                ll, kind = None, "unknown"
+            else:
+                ll = l_last.get(t)
+                moved = ll is not None and (kl is None or ll > kl + pd.Timedelta(days=MOVED_GAP_DAYS))
+                kind = "moved" if moved else "ended"
             rows.append({"ticker": t, "kosdaq_last": kl, "legacy_last": ll, "kind": kind})
     early_end = pd.DataFrame(rows, columns=["ticker", "kosdaq_last", "legacy_last", "kind"])
 

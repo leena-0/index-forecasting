@@ -51,7 +51,7 @@ cp .env.example .env        # Windows PowerShell: Copy-Item .env.example .env
 |---|---|---|---|
 | `KRX_OPENAPI_KEY` | 수집할 때 | 2단계에서 받은 인증키. 요청 헤더 `AUTH_KEY`로만 쓰인다 | (40자) |
 | `COLLECTOR_ID` | 수집할 때 | 수집자 구분. 사람마다 다르게 — `MANIFEST.csv`·진행 기록에 남는다 | `ymjeon`, `nylee` |
-| `LEGACY_DATA_DIR` | 파이프라인 `prepare`할 때 | 이전 개인 수집 데이터 폴더(`kosdaq150_forecast/data`). 구성종목·이벤트를 아직 여기서 읽는다 (개발용) | `C:/.../kosdaq150_forecast/data` |
+| `LEGACY_DATA_DIR` | 선택 | 이전 개인 수집 데이터 폴더(`kosdaq150_forecast/data`). `data_source: dev_legacy`에서는 필수. `openapi`에서는 유가증권 이전 상장 구분에만 쓴다 (구성종목·이벤트는 공식 스냅샷, `docs/PIPELINE.md` 9절) | `C:/.../kosdaq150_forecast/data` |
 
 - 값에 따옴표나 `=` 양옆 공백을 넣지 않는다. 한 줄에 하나.
 - 이미 터미널 환경변수로 같은 이름이 설정돼 있으면 그 값이 우선한다 (`.env`가 덮어쓰지 않음).
@@ -86,7 +86,8 @@ ETF PDF 월말 원본 검증·표준화는 `docs/ETF_PDF.md`를 따른다. CSV�
 | `.env에 COLLECTOR_ID를 적어 주세요` | `COLLECTOR_ID` 없음 | `.env`에 추가. 넣었는데도 나오면 터미널에 빈 환경변수가 있는지 확인 (새 터미널에서 실행) |
 | `오늘 호출 한도 …에 닿았습니다` / `429` (종료 코드 2) | 하루 한도(`daily_limit`, 기본 9,500) 또는 서버 요청 제한 | 다음 날 같은 명령을 다시 실행하면 이어 받는다. 오늘 호출 수: `data/_state/openapi-requests-날짜.json` |
 | `스냅샷 설정과 config가 다릅니다` | 기준일 등이 다른 기존 수집 데이터가 있음 | 4절 마지막 문단 |
-| `configs/pipeline.yaml의 legacy_dir 또는 환경변수 LEGACY_DATA_DIR를 설정하세요` | 파이프라인용 기존 데이터 경로 없음 | `.env`에 `LEGACY_DATA_DIR` 추가 |
+| `configs/pipeline.yaml의 legacy_dir 또는 환경변수 LEGACY_DATA_DIR를 설정하세요` | `dev_legacy`인데 기존 데이터 경로 없음 | `.env`에 `LEGACY_DATA_DIR` 추가 |
+| `구성종목 파일이 없습니다` | `data/manual/krx_constituents`에 공식 구성종목 xlsx가 없음 | KRX 화면에서 손으로 내려받은 파일을 넣는다 (`docs/CONSTITUENT_VALIDATION.md`) |
 
 ## 6. 커밋하면 안 되는 것
 
