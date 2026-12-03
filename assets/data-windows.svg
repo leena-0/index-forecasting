@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="480" viewBox="0 0 1600 480" role="img" aria-labelledby="title desc">
+  <title id="title">Index Vola 연도별 학습·검증·테스트 기간</title>
+  <desc id="desc">2020년부터 2024년까지 다섯 개의 슬라이딩 윈도우. 각 윈도우는 학습 3년, 검증 1년, 테스트 1년으로 구성된다.</desc>
+  <rect width="1600" height="480" fill="#ffffff"/>
+  <text x="30" y="39" fill="#162746" font-family="Arial, Apple SD Gothic Neo, Noto Sans KR, sans-serif" font-size="25" font-weight="700">연도별 슬라이딩 윈도우</text>
+  <text x="1570" y="39" text-anchor="end" fill="#68778f" font-family="Arial, Apple SD Gothic Neo, Noto Sans KR, sans-serif" font-size="18">분석 가격 데이터 2015.07.13–2024.12.30</text>
+  <g fill="#5b677b" font-family="Arial, Apple SD Gothic Neo, Noto Sans KR, sans-serif" font-size="22" text-anchor="middle">
+    <text x="271" y="83">2016</text><text x="421" y="83">2017</text><text x="571" y="83">2018</text>
+    <text x="721" y="83">2019</text><text x="871" y="83">2020</text><text x="1021" y="83">2021</text>
+    <text x="1171" y="83">2022</text><text x="1321" y="83">2023</text><text x="1471" y="83">2024</text>
+  </g>
+  <g fill="#536178" font-family="Arial, Apple SD Gothic Neo, Noto Sans KR, sans-serif" font-size="22">
+    <text x="30" y="126">윈도우 1</text><text x="30" y="187">윈도우 2</text><text x="30" y="248">윈도우 3</text>
+    <text x="30" y="309">윈도우 4</text><text x="30" y="370">윈도우 5</text>
+  </g>
+  <g fill="#cbd5e4">
+    <rect x="200" y="96" width="142" height="42" rx="7"/><rect x="350" y="96" width="142" height="42" rx="7"/><rect x="500" y="96" width="142" height="42" rx="7"/>
+    <rect x="350" y="157" width="142" height="42" rx="7"/><rect x="500" y="157" width="142" height="42" rx="7"/><rect x="650" y="157" width="142" height="42" rx="7"/>
+    <rect x="500" y="218" width="142" height="42" rx="7"/><rect x="650" y="218" width="142" height="42" rx="7"/><rect x="800" y="218" width="142" height="42" rx="7"/>
+    <rect x="650" y="279" width="142" height="42" rx="7"/><rect x="800" y="279" width="142" height="42" rx="7"/><rect x="950" y="279" width="142" height="42" rx="7"/>
+    <rect x="800" y="340" width="142" height="42" rx="7"/><rect x="950" y="340" width="142" height="42" rx="7"/><rect x="1100" y="340" width="142" height="42" rx="7"/>
+  </g>
+  <g fill="#7fa5d8">
+    <rect x="650" y="96" width="142" height="42" rx="7"/><rect x="800" y="157" width="142" height="42" rx="7"/>
+    <rect x="950" y="218" width="142" height="42" rx="7"/><rect x="1100" y="279" width="142" height="42" rx="7"/><rect x="1250" y="340" width="142" height="42" rx="7"/>
+  </g>
+  <g fill="#edb994">
+    <rect x="800" y="96" width="142" height="42" rx="7"/><rect x="950" y="157" width="142" height="42" rx="7"/>
+    <rect x="1100" y="218" width="142" height="42" rx="7"/><rect x="1250" y="279" width="142" height="42" rx="7"/><rect x="1400" y="340" width="142" height="42" rx="7"/>
+  </g>
+  <g fill="#162746" font-family="Arial, Apple SD Gothic Neo, Noto Sans KR, sans-serif" font-size="19" text-anchor="middle">
+    <text x="721" y="124">검증</text><text x="871" y="124">테스트</text>
+    <text x="871" y="185">검증</text><text x="1021" y="185">테스트</text>
+    <text x="1021" y="246">검증</text><text x="1171" y="246">테스트</text>
+    <text x="1171" y="307">검증</text><text x="1321" y="307">테스트</text>
+    <text x="1321" y="368">검증</text><text x="1471" y="368">테스트</text>
+  </g>
+  <g font-family="Arial, Apple SD Gothic Neo, Noto Sans KR, sans-serif" font-size="19" fill="#536178">
+    <rect x="30" y="411" width="22" height="22" rx="4" fill="#cbd5e4"/><text x="64" y="429">학습 3년</text>
+    <rect x="214" y="411" width="22" height="22" rx="4" fill="#7fa5d8"/><text x="248" y="429">검증 1년 · 설정 선택</text>
+    <rect x="518" y="411" width="22" height="22" rx="4" fill="#edb994"/><text x="552" y="429">테스트 1년</text>
+  </g>
+  <text x="30" y="464" fill="#68778f" font-family="Arial, Apple SD Gothic Neo, Noto Sans KR, sans-serif" font-size="17">학습·검증 경계에서는 예측 기간 5일 또는 22일만큼 타깃이 다음 구간에 걸치는 행을 제외합니다.</text>
+</svg>
