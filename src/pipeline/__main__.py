@@ -59,15 +59,15 @@ def apply_missing_policy(reconciled, policy):
 
 def prepare(cfg):
     legacy_dir = cfg.get("legacy_dir") or os.environ.get("LEGACY_DATA_DIR")
-    if not legacy_dir:  # openapi도 구성종목·이벤트는 기존 데이터에서 가져온다
-        sys.exit("configs/pipeline.yaml의 legacy_dir 또는 환경변수 LEGACY_DATA_DIR를 설정하세요.")
     counts = {}
     if cfg["data_source"] == "dev_legacy":
+        if not legacy_dir:
+            sys.exit("configs/pipeline.yaml의 legacy_dir 또는 환경변수 LEGACY_DATA_DIR를 설정하세요.")
         data = legacy.load(legacy_dir, cfg["as_of"], cfg["placeholder_announce"])
     elif cfg["data_source"] == "openapi":
         ca = cfg["corporate_action"]
-        data = openapi.load(REPO / cfg["openapi_dir"], legacy_dir, cfg["as_of"], cfg["placeholder_announce"],
-                            ca["gap_limit"], ca["shares_ratio"])
+        data = openapi.load(REPO / cfg["openapi_dir"], cfg["constituents"], cfg["as_of"], ca["gap_limit"],
+                            ca["shares_ratio"], legacy_dir, REPO)
         universe = set(data["members"]["ticker"])
         data["prices"] = data["prices"][data["prices"]["ticker"].isin(universe)].reset_index(drop=True)
         ee = data["early_end"]
@@ -88,7 +88,9 @@ def prepare(cfg):
             (op["corp_action"] & op["base_price_valid"]).sum())
         counts["early_end"] = ee["kind"].value_counts().to_dict()
         counts["moved_tickers"] = ee.loc[ee["kind"] == "moved", "ticker"].tolist()
-        print(f"[openapi] 구성종목·이벤트는 기존 데이터({data['members_until'].date()}까지), "
+        counts["event_types"] = data["events"]["event_type"].value_counts().to_dict()
+        print(f"[openapi] 구성종목·이벤트는 공식 스냅샷({data['members_until'].date()}까지, 유형 "
+              f"{counts['event_types']}), "
               f"기존 전일 종가 방식 제외 {counts['previous_close_method_excluded_rows']}행 "
               f"(기업행사 규칙 {counts['corp_action_days']}일) / 기준가 방식 제외 "
               f"{counts['base_price_excluded_rows']}행 (검증식 불일치·계산 불가 "
@@ -96,7 +98,8 @@ def prepare(cfg):
               f"{counts['base_price_after_halt_rows']}행, 기존 규칙 중 기준가로 복원 "
               f"{counts['base_price_recovered_corp_action_rows']}행), "
               f"주식수 시차 보정 {counts['share_lag_rows']}행·{counts['share_lag_tickers']}종목, "
-              f"코스닥 데이터가 일찍 끝나는 종목 {counts['early_end']} (moved = 유가증권 이전 상장 추정)")
+              f"코스닥 데이터가 일찍 끝나는 종목 {counts['early_end']} (moved = 유가증권 이전 상장 추정, "
+              f"unknown = legacy_dir이 없어 구분 안 함)")
     else:
         raise ValueError(f"지원하지 않는 data_source: {cfg['data_source']}")
     cal, prices, events = data["calendar"], data["prices"], data["events"]
@@ -165,8 +168,12 @@ def prepare(cfg):
           f"{counts['events_crossing_split']}, 기준 구간과 이전 충격·사후 구간 겹침 "
           f"(같은 종목 {counts['baseline_overlaps_prev']}, 다른 종목 포함 {counts['baseline_overlaps_any_prev']})")
 
-    # 구성종목·이벤트가 아직 legacy(pykrx 자동 수집)이므로 어떤 data_source든 최종 결과에 반영하지 않는다
-    hold = ["구성종목·이벤트가 legacy(개발용) 데이터"]
+    # 최종 결과에 반영하지 않는 이유 (meta.json의 hold_reasons)
+    hold = []
+    if cfg["data_source"] == "dev_legacy":
+        hold.append("구성종목·이벤트가 legacy(개발용) 데이터")
+    if events_path or cfg["data_source"] == "openapi":
+        hold.append("공지 목록 출처의 이용 조건·원문 대조 미확인 (CLAUDE.md 2.4)")
     if not events_path:
         hold.append("공지일이 임시값(편입일)")
     elif counts["events_dropped_no_announcement"]:
@@ -177,7 +184,8 @@ def prepare(cfg):
     meta = {"data_source": cfg["data_source"], "as_of": cfg["as_of"], "created_at": dt.datetime.now()
             .astimezone().isoformat(timespec="seconds"), "git_commit": git_commit(), "config": cfg,
             "versions": {"python": sys.version.split()[0], "pandas": pd.__version__, "numpy": np.__version__},
-            "counts": counts, "members_source": "legacy",
+            "counts": counts,
+            "members_source": "official_snapshots" if cfg["data_source"] == "openapi" else "legacy",
             "announce_source": "events_file" if events_path else "placeholder",
             "reportable": False, "hold_reasons": hold, "note": "개발용 — 결과 수치로 보고하지 않는다"}
     (out_dir / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2, default=str),

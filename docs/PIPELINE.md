@@ -3,14 +3,16 @@
 데이터 → 타깃 → 분할·경계 공백 → 이벤트 구간까지 담당한다. 모델은 `docs/MODELS.md`, 튜닝은 `docs/TUNING.md`, 평가는 `docs/EVALUATION.md`를 본다.
 처음 설정(가상환경, KRX Open API 인증키, `.env`)은 **`docs/SETUP.md`**를 먼저 본다.
 
-> ⚠️ 구성종목·이벤트는 아직 **개발용 기존 수집 데이터**(pykrx 자동 수집)에서 온다.
-> 가격은 `dev_legacy`(네이버 수정주가) 또는 `openapi`(KRX Open API, 공식 경로 — 8절) 중 고른다.
-> 어느 쪽이든 이 상태의 수치는 결과로 보고하지 않는다 (CLAUDE.md 10.2).
+> ⚠️ `openapi`(기본): 가격·지수는 KRX Open API, 구성종목·이벤트는 손으로 내려받은 **공식 구성종목 스냅샷**과 공지 목록에서 만든다 (9절).
+> `dev_legacy`: 가격·구성종목 모두 개발용 기존 수집 데이터(네이버 수정주가, pykrx).
+> 공지 목록의 이용 조건 확인 전, 공지 없는 이벤트 제외 등 `meta.json`의 `hold_reasons`가 남아 있는 동안 수치는 결과로 보고하지 않는다 (CLAUDE.md 10.2).
 
 ## 1. 실행
 
 ```bash
-# 기존 데이터 폴더 지정 — 둘 중 하나
+# 필요한 로컬 파일 (git 제외): data/raw/openapi (Open API 수집), data/manual/krx_constituents (구성종목 xlsx),
+#   data/manual/events (공지 목록), data/raw/events/announcements.csv (공지일, docs/EVENTS.md)
+# 기존 데이터 폴더(선택 — openapi에서는 유가증권 이전 상장 구분에만 씀, dev_legacy에서는 필수)
 #   (a) configs/pipeline.yaml의 legacy_dir에 경로 적기 (로컬 경로라 커밋하지 않는 것을 권장)
 #   (b) .env 또는 환경변수에 LEGACY_DATA_DIR=.../kosdaq150_forecast/data
 .venv/Scripts/python -m src.pipeline prepare                 # Windows
@@ -26,7 +28,7 @@ python -m src.pipeline prepare --config configs/pipeline.yaml  # 설정 파일 �
 | `event_phases.parquet` | 이벤트 × 5구간: `start, end, complete, reason, split, crosses_split, baseline_overlaps_prev, baseline_overlaps_any_prev` |
 | `members.parquet` | `date, ticker` — 그날의 구성종목. 공통 평가의 대조군에 쓴다 (`docs/EVALUATION.md`) |
 | `event_features.parquet` | `ticker, date` + 이벤트 단위 변수 5개 (CLAUDE.md 6.2). `load_panel(..., event_features=True)`로 읽는다 |
-| `meta.json` | data_source, as_of, 사용한 config 전체, git commit, 패키지 버전, 건수 요약, **`reportable: false`와 `hold_reasons`** (구성종목·이벤트가 legacy, 공지 없는 이벤트를 뺌, 임시 공지일 등 최종 결과에 반영하지 않는 이유) |
+| `meta.json` | data_source, as_of, 사용한 config 전체, git commit, 패키지 버전, 건수 요약, **`reportable: false`와 `hold_reasons`** (공지 목록 이용 조건 미확인, 공지 없는 이벤트를 뺌, 임시 공지일, legacy 데이터 등 최종 결과에 반영하지 않는 이유), `members_source`(`official_snapshots` / `legacy`) |
 
 모델이 쓸 수 있는 예측 행 = `yz_var`가 결측이 아니고 `embargo == False`.
 이벤트 구간 분석에 쓸 수 있는 행 = `complete == True` 이고 `crosses_split == False`.
@@ -62,12 +64,15 @@ Open API는 유효한 KRX 당일 기준가를 야간·종가 수익률의 분모
 
 | 키 | 기본값 | 설명 |
 |---|---|---|
-| `data_source` | `openapi` | 데이터 어댑터. `dev_legacy`(기존 데이터만) / `openapi`(가격·지수는 Open API, 구성종목·이벤트는 기존 데이터) |
-| `legacy_dir` | `null` | 기존 데이터 폴더. `null`이면 환경변수 `LEGACY_DATA_DIR`. `openapi`에서도 구성종목·이벤트용으로 필요 |
+| `data_source` | `openapi` | 데이터 어댑터. `dev_legacy`(기존 데이터만) / `openapi`(가격·지수는 Open API, 구성종목·이벤트는 공식 스냅샷, 9절) |
+| `legacy_dir` | `null` | 기존 데이터 폴더. `null`이면 환경변수 `LEGACY_DATA_DIR`. `dev_legacy`에서는 필수, `openapi`에서는 선택(이전 상장 구분에만 씀, 8절) |
+| `constituents.snapshot_dir` | `data/manual/krx_constituents` | 공식 구성종목 파일 `kosdaq150_YYYY-MM-DD.xlsx` (`openapi`일 때, 9절) |
+| `constituents.notices_path` | `data/manual/events/kosdaq150_changes_2015_2025.csv` | 공지 목록. 이벤트 유형을 적용일의 공지 변경유형에서 가져온다 |
+| `constituents.special_inclusions` | 2건 | 특례편입 `{ticker, effective_date, source}`. 공지 목록에 종목이 없어 따로 적는다 |
 | `openapi_dir` | `data/raw/openapi` | Open API 수집 폴더 (`openapi`일 때) |
 | `corporate_action.gap_limit` | `0.30` | 이전 5.4 규칙의 가격 기준 변경일 판정(`corp_action`): ratio = 시가/전일 종가가 ratio > 1 + 값 또는 ratio < 1 − 값 (기본 1.3 / 0.7). `openapi`에서는 기준가(CLAUDE.md 5.4)를 쓰므로 **비교·검증용 표시로만 남고 타깃·특성 계산에는 쓰지 않는다** — 8절 |
 | `corporate_action.shares_ratio` | `1.5` | 같은 판정(비교용): 상장주식수가 전일 대비 이 배수 이상(또는 역수 이하)으로 바뀐 날 |
-| `as_of` | `"2024-12-30"` | 데이터 기준일. 이후 데이터는 잘라낸다. 정식 값은 2025년 마지막 거래일이지만 기존 데이터가 2024-12-30까지다 |
+| `as_of` | `"2024-12-30"` | 데이터 기준일. 이후 데이터는 잘라낸다. 원래 계획은 2025년 마지막 거래일. 공식 스냅샷은 2025-12-12까지 있지만 슬라이딩 윈도우 분할(테스트 2020~2024)을 바꾸지 않으려고 유지한다 (#55) |
 | `split.train_end` | `"2021-12-31"` | 이전 고정 분할의 학습 구간 끝. 검증 = 2022~2023. 슬라이딩 윈도우(CLAUDE.md 4.1)는 이 값을 쓰지 않는다 — 아래 2.1 |
 | `split.val_end` | `"2023-12-31"` | 검증 구간 끝. 테스트 = 그다음 날 ~ `as_of` |
 | `horizons` | `[5, 22]` | 예측 기간 h(영업일). 분할 경계마다 h일씩 비운다 |
@@ -170,11 +175,12 @@ k = 0.34 / (1.34 + (n+1)/(n−1)) (n = 5 → 0.120, n = 22 → 0.140). 식은 `s
 1. **[해결 — 2026-11-03, 검증 2년으로 변경]** 원래 검증 구간(2023)에는 쓸 수 있는 이벤트가 없었다. 이벤트 윈도우(공지일 −120 ~ 편입일 +120, 중앙값 253거래일)가
    검증 구간 1년(2023, 약 245영업일)보다 길어, "윈도우가 경계를 넘으면 그 구간에서 제외"(CLAUDE.md 3장)를
    적용하면 6월·12월 정기변경 이벤트는 모두 빠졌고 주 예측 기간 선택 규칙(7.4)을 쓸 수 없었다. 검증을 2년으로 늘려 해결했다 (CLAUDE.md 4.1, DECISIONS.md D18).
-2. **as_of와 테스트 구간**: Open API 원시 데이터는 2025-12-30까지 있지만, 구성종목 이력(기존 데이터)이 2024-12-30에서 끝나 `as_of`를 2024-12-30으로 두었다. 그래서 테스트 구간이 2024년뿐이다 (CLAUDE.md 2.1). 테스트 구간은 개발 중에 보지 않는다(4.1). 2026-11-03 열람 기록도 CLAUDE.md 4.1에 있다.
+2. **as_of와 테스트 구간**: Open API 원시 데이터는 2025-12-30까지 있지만, 처음에는 구성종목 이력(기존 데이터)이 2024-12-30에서 끝나 `as_of`를 2024-12-30으로 두었다.
+   공식 스냅샷으로 바꾼 뒤(#55)에도 분할(CLAUDE.md 4.1, 테스트 2020~2024)을 바꾸지 않으려고 유지한다. 테스트 구간은 개발 중에 보지 않는다(4.1). 2026-11-03 열람 기록도 CLAUDE.md 4.1에 있다.
 3. **yz_var ≤ 0**: 모델은 로그 분산으로 학습하므로(5.2) 0 이하 값의 처리(제외 등)를 모델 단계에서 정해야 한다. 건수는 `meta.json`에 있다.
    `load_panel`은 이 행의 `log_var`를 NaN으로 두어 학습·평가에서 빠지게 한다.
 4. 견고성 확인용 편입일 ±250영업일 윈도우(4.3)와 종가-종가 실현변동성 타깃(5.2)은 아직 없다.
-5. 구성종목 이력·이벤트는 `openapi`에서도 기존 데이터(2024-12-30까지)를 쓴다. 공식 출처(DECISIONS.md 3.3)가 정해지면 교체한다.
+5. **[해결 — 2026-12-03, #55]** 구성종목 이력·이벤트는 `openapi`에서 공식 구성종목 스냅샷으로 만든다 (9절, DECISIONS.md D33).
 
 ## 8. KRX Open API 수집·어댑터 (`src/krxapi`, `src/pipeline/openapi.py`)
 
@@ -213,7 +219,7 @@ k = 0.34 / (1.34 + (n+1)/(n−1)) (n = 5 → 0.120, n = 22 → 0.140). 식은 `s
 
 - 확인된 사실 (2015-07-13 시험): `ISU_CD`는 6자리 단축코드, 숫자에 쉼표 없음, **수정주가가 아님**(카카오 종가 134,800),
   그날 KOSDAQ150 150종목이 모두 응답에 있음(현재 상장폐지된 16종목 포함), 코스닥 150 지수 값이 기존 데이터와 같음.
-  가격 데이터의 생존 편향은 이렇게 완화되지만, 구성종목 이력 출처 미확정·공지 없는 이벤트 제외·이전 상장 구간 절단 때문에 완전히 제거됐다고 단정하지 않는다 (CLAUDE.md 2.2).
+  가격 데이터의 생존 편향은 이렇게 완화되지만, 스냅샷 사이 거래일은 직접 확인하지 않았고 공지 없는 이벤트 제외·이전 상장 구간 절단이 있어 완전히 제거됐다고 단정하지 않는다 (CLAUDE.md 2.2).
 - 숫자 변환: 쉼표 제거, `""`·`"-"`는 결측. 거래정지(시가·고가·저가 0·결측 또는 거래량 0)는 OHLC·거래량 결측.
 - **KRX 기준가**: `CMPPREVDD_PRC`를 숫자로 보존하고 `base_price = close - cmp_prevdd_prc`로 복원한다.
   Yang–Zhang 야간 수익률은 `ln(open / base_price)`, `ret`은 `ln(close / base_price)`로 계산한다. 장중 항은 그대로다.
@@ -231,4 +237,32 @@ k = 0.34 / (1.34 + (n+1)/(n−1)) (n = 5 → 0.120, n = 22 → 0.140). 식은 `s
 - **이전 상장 종목**: 승인된 API는 코스닥뿐이라, 유가증권시장으로 옮긴 종목은 이전 이후 데이터가 없다. 그 구간은
   `event_phases`에서 "종목 데이터 기간 밖"으로 자동 제외되고, `prepare`가 이전 상장 추정 종목 수와 제외된 구간 수를 출력한다.
   판정(`early_end`): universe 종목 중 코스닥 데이터가 as_of 전에 끝나는데 기존 데이터는 7일 넘게 이어지면 `moved`, 같이 끝나면 `ended`(상장폐지 추정).
+  기존 데이터 폴더(`legacy_dir`)가 없으면 `unknown`으로 두고 이전 상장 제외 건수를 따로 출력하지 않는다. 데이터와 제외 구간은 같다.
 - 상장일(`listing`): 월말 종목기본정보의 `LIST_DD`를 종목별로 모은다.
+
+## 9. 공식 구성종목 스냅샷 (`src/pipeline/official.py`, #55)
+
+KRX Open API는 구성종목 이력을 주지 않는다. 대신 KRX 화면에서 **손으로** 내려받은 KOSDAQ150 구성종목 파일을 쓴다
+(129개, 2015-07-13 ~ 2025-12-12, 변경 적용일과 그 전 거래일. 검증은 `docs/CONSTITUENT_VALIDATION.md`).
+
+- 날짜순으로 이웃한 두 스냅샷이 연속 거래일이면 뒤 날짜에 변화를 적용한다: 앞에만 있으면 편출, 뒤에만 있으면 편입.
+- 연속 거래일이 아닌 두 스냅샷은 종목 집합이 같아야 한다. 다르면 변경일을 알 수 없으므로 `prepare`가 멈춘다.
+- 스냅샷 사이 거래일의 구성종목은 앞 스냅샷과 같다고 본다. 마지막 스냅샷 이후 날짜는 만들지 않는다.
+- **이벤트 유형**: 같은 적용일의 반영된 공지 변경유형이 정기변경이면 정기변경, 수시변경·특별변경이면 수시변경.
+  반영된 공지가 없는 적용일(16건, DECISIONS.md 2.7)은 수시변경으로 두며, 공지일 결합에서 빠진다.
+  특례편입은 `constituents.special_inclusions`로 바꾼다 (192080 2015-12-11, 265520 2017-06-09, KRX 보도자료로 확인).
+- 공지일은 여기서 붙이지 않는다. `events_path`의 공지일 CSV(`python -m src.events from-notices`, `docs/EVENTS.md`)가 붙인다.
+
+기존 데이터(legacy)와 비교 (2026-12-03, `as_of: 2024-12-30`, 개발용):
+
+| 항목 | 결과 |
+|---|---|
+| 일별 구성종목 (`members.parquet`) | 349,180행 모두 같음 (2015-07-13 ~ 2024-12-30). 같은 날짜 안의 행 순서만 다름 (종목코드순) |
+| 이벤트 584건의 적용일·종목·방향 | 모두 같음 |
+| 이벤트 유형 | 10건이 다름: 정기변경 → 수시변경 (2018-06-28 4건, 2021-06-29·2023-06-20·2024-06-24 각 2건). 공지 제목이 합병·이전상장에 따른 수시변경 |
+| `targets_h5`·`targets_h22`·`features` | 809,992행 모두 같음 |
+| `event_phases` | 2,840행 중 `event_type` 50행(10건 × 5구간)만 다름. 구간·제외 이유는 같음 |
+| `event_features` | `event_type` 177행만 1 → 0 (2018년 74, 2021년 45, 2023년 30, 2024년 28). 나머지 변수 4개는 같음 |
+| `meta.json` 건수 | 같음 (이벤트 568, 공지 없어 뺀 이벤트 16, 이전 상장 추정 15종목 — `legacy_dir`를 준 실행) |
+
+따라서 변수 없는 9개 모델의 튜닝·예측은 그대로 쓰고, `event_type`을 입력으로 받는 이벤트 변수 모델 60개 조합만 다시 튜닝한다.

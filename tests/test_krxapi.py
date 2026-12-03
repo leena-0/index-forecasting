@@ -11,7 +11,7 @@ import pandas as pd
 from src.krxapi import collect
 from src.krxapi.client import ApiError, DailyLimit, OpenApiClient, RequestBudget
 from src.krxapi.store import SnapshotMismatch, Store
-from src.pipeline import openapi
+from src.pipeline import legacy, openapi
 from src.pipeline.target import forward_yz
 from tests.test_pipeline import make_legacy
 
@@ -230,8 +230,21 @@ class ClientTest(unittest.TestCase):
         self.assertEqual(c3.budget.used(), 1)
 
 
+def make_official(d):
+    """make_legacy와 같은 구성종목 이력을 공식 스냅샷·공지 목록 형식으로 (000002 07-15 편입, 000001 07-16 편출)."""
+    (d / "snapshots").mkdir(parents=True)
+    for day, tickers in [("2015-07-13", ["000001"]), ("2015-07-14", ["000001"]),
+                         ("2015-07-15", ["000001", "000002"]), ("2015-07-16", ["000002"])]:
+        pd.DataFrame({"종목코드": tickers, "종목명": tickers, "종가": "10"}).to_excel(
+            d / f"snapshots/kosdaq150_{day}.xlsx", index=False)
+    pd.DataFrame({"변경적용일": ["2015-07-15", "2015-07-16"], "변경유형": ["정기변경", "수시변경"], "링크": "",
+                  "게시물번호": ["1", "2"], "공지일": ["2015-07-10", "2015-07-13"], "제목": "", "비고": ""}).to_csv(
+        d / "notices.csv", index=False, encoding="utf-8-sig")
+    return {"snapshot_dir": str(d / "snapshots"), "notices_path": str(d / "notices.csv"), "special_inclusions": []}
+
+
 class OpenApiAdapterTest(unittest.TestCase):
-    """make_legacy(종목 000001, 000002, 2015-07-13~16)에 맞춘 Open API 폴더."""
+    """make_legacy·make_official(종목 000001, 000002, 2015-07-13~16)에 맞춘 Open API 폴더."""
 
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
@@ -239,6 +252,7 @@ class OpenApiAdapterTest(unittest.TestCase):
         self.legacy, self.api = self.tmp / "legacy", self.tmp / "openapi"
         self.legacy.mkdir()
         make_legacy(self.legacy)
+        self.constituents = make_official(self.tmp / "official")
         (self.api / "kosdaq_index").mkdir(parents=True)
         (self.api / "kosdaq_daily").mkdir(parents=True)
         days = ["20150713", "20150714", "20150715", "20150716"]
@@ -266,8 +280,8 @@ class OpenApiAdapterTest(unittest.TestCase):
         for d, rows in daily.items():
             pd.DataFrame(rows).to_parquet(self.api / f"kosdaq_daily/date={d}.parquet")
 
-    def load(self, as_of="2015-07-16"):
-        return openapi.load(self.api, self.legacy, as_of)
+    def load(self, as_of="2015-07-16", legacy_dir=None):
+        return openapi.load(self.api, self.constituents, as_of, legacy_dir=legacy_dir)
 
     def test_calendar_index_prices(self):
         data = self.load()
@@ -302,10 +316,13 @@ class OpenApiAdapterTest(unittest.TestCase):
         self.assertTrue(p.loc[adjusted, "base_price_valid"])     # 기존 규칙은 잡지만 기준가는 복원 가능
         self.assertTrue(p.loc[adjusted, "corp_action"])
 
-    def test_members_events_from_legacy(self):
+    def test_members_events_from_official(self):
         data = self.load()
-        self.assertEqual(len(data["events"]), 2)
+        self.assertEqual(data["events"][["ticker", "event_type", "direction"]].values.tolist(),
+                         [["000002", "정기변경", "편입"], ["000001", "수시변경", "편출"]])  # 유형은 공지 목록
         self.assertEqual(data["members_until"], pd.Timestamp("2015-07-16"))
+        legacy_members = legacy.load(self.legacy, "2015-07-16")["members"]
+        pd.testing.assert_frame_equal(data["members"], legacy_members)
 
     def test_early_end(self):
         (self.api / "kosdaq_daily/date=20150716.parquet").unlink()
@@ -316,12 +333,14 @@ class OpenApiAdapterTest(unittest.TestCase):
         orig = openapi.MOVED_GAP_DAYS
         openapi.MOVED_GAP_DAYS = 0
         try:
-            ee = self.load()["early_end"].set_index("ticker")
+            ee = self.load(legacy_dir=self.legacy)["early_end"].set_index("ticker")
+            unknown = self.load()["early_end"].set_index("ticker")
         finally:
             openapi.MOVED_GAP_DAYS = orig
         # 000001: 코스닥 데이터는 07-15에 끝, 기존 데이터는 07-16까지 → moved
         self.assertEqual(ee.loc["000001", "kind"], "moved")
         self.assertNotIn("000002", ee.index)
+        self.assertEqual(unknown.loc["000001", "kind"], "unknown")  # legacy_dir 없으면 구분하지 않음
 
     def test_listing_dates(self):
         (self.api / "kosdaq_basic").mkdir()
