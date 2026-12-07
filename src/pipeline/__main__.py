@@ -44,13 +44,17 @@ def git_commit():
         return None
 
 
-def hold_reasons(data_source, announce_sources, n_dropped):
+def hold_reasons(data_source, announce_sources, n_dropped, final=False):
     """최종 결과에 반영하지 않는 이유(hold)와, 보고할 때 함께 밝힐 한계(limitations)를 돌려준다.
+    hold가 비어 있어야 reportable이다 (이슈 #66).
 
     announce_sources: 공지일 파일의 source_type 값 집합 (공지일 파일이 없으면 None)
     n_dropped: 공지일이 없어 뺀 이벤트 수 (events_missing: drop, 2026-12-07 확정 #62 → 한계로 보고)
+    final: configs/pipeline.yaml의 final. 팀원이 승인한 PR로만 켠다 (CLAUDE.md 4.1)
     """
     hold, limitations = [], []
+    if not final:
+        hold.append("팀 확인 전 (configs/pipeline.yaml final: false, CLAUDE.md 4.1)")
     if data_source == "dev_legacy":
         hold.append("구성종목·이벤트가 legacy(개발용) 데이터")
     if announce_sources is None:
@@ -63,6 +67,8 @@ def hold_reasons(data_source, announce_sources, n_dropped):
         limitations.append(f"공지일이 없어 뺀 이벤트 {n_dropped}건 (events_missing: drop, CLAUDE.md 2.4)")
     if data_source == "dev_legacy":
         hold.append("가격도 legacy(네이버 수정주가)")
+    if data_source == "openapi":
+        limitations.append("두 사람이 각자 받은 Open API 데이터의 MANIFEST 해시를 대조하지 않음 (CLAUDE.md 9.3)")
     return hold, limitations
 
 
@@ -195,7 +201,7 @@ def prepare(cfg):
 
     # 최종 결과에 반영하지 않는 이유 (meta.json의 hold_reasons)와 보고할 때 밝힐 한계 (limitations)
     hold, limitations = hold_reasons(cfg["data_source"], announce_sources,
-                                     counts.get("events_dropped_no_announcement", 0))
+                                     counts.get("events_dropped_no_announcement", 0), bool(cfg.get("final", False)))
     print(f"\n[보류] 최종 결과에 반영하지 않음: {', '.join(hold) or '없음'}")
     if limitations:
         print(f"[한계] {', '.join(limitations)}")
@@ -205,7 +211,8 @@ def prepare(cfg):
             "counts": counts,
             "members_source": "official_snapshots" if cfg["data_source"] == "openapi" else "legacy",
             "announce_source": "events_file" if events_path else "placeholder",
-            "reportable": False, "hold_reasons": hold, "limitations": limitations, "note": "개발용 — 결과 수치로 보고하지 않는다"}
+            "reportable": not hold, "hold_reasons": hold, "limitations": limitations,
+            "note": "보고 가능 — limitations를 함께 밝힌다" if not hold else "개발용 — 결과 수치로 보고하지 않는다"}
     (out_dir / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2, default=str),
                                        encoding="utf-8")
     print(f"\n저장: {out_dir}")

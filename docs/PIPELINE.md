@@ -6,6 +6,7 @@
 > ⚠️ `openapi`(기본): 가격·지수는 KRX Open API, 구성종목·이벤트는 손으로 내려받은 **공식 구성종목 스냅샷**과 공지 목록에서 만든다 (9절).
 > `dev_legacy`: 가격·구성종목 모두 개발용 기존 수집 데이터(네이버 수정주가, pykrx).
 > `meta.json`이 `reportable: false`이거나 `hold_reasons`가 남아 있는 동안 수치는 결과로 보고하지 않는다 (CLAUDE.md 10.2). `limitations`(공지 없는 이벤트 제외 등)는 결과와 함께 밝힐 한계다.
+> `reportable`은 `hold_reasons`가 비어 있을 때만 `true`다. 설정 `final: false`도 보류 사유다 — `final`은 팀원이 승인한 PR로만 켠다 (CLAUDE.md 4.1, #66).
 
 ## 1. 실행
 
@@ -28,7 +29,7 @@ python -m src.pipeline prepare --config configs/pipeline.yaml  # 설정 파일 �
 | `event_phases.parquet` | 이벤트 × 5구간: `start, end, complete, reason, split, crosses_split, baseline_overlaps_prev, baseline_overlaps_any_prev` |
 | `members.parquet` | `date, ticker` — 그날의 구성종목. 공통 평가의 대조군에 쓴다 (`docs/EVALUATION.md`) |
 | `event_features.parquet` | `ticker, date` + 이벤트 단위 변수 5개 (CLAUDE.md 6.2). `load_panel(..., event_features=True)`로 읽는다 |
-| `meta.json` | data_source, as_of, 사용한 config 전체, git commit, 패키지 버전, 건수 요약, **`reportable: false`와 `hold_reasons`** (공지일 파일에 `crawled` 행이 있음, 임시 공지일, legacy 데이터 등 최종 결과에 반영하지 않는 이유), `limitations`(공지 없는 이벤트를 뺀 건수 등 보고할 때 밝힐 한계), `members_source`(`official_snapshots` / `legacy`) |
+| `meta.json` | data_source, as_of, 사용한 config 전체, git commit, 패키지 버전, 건수 요약, **`reportable`과 `hold_reasons`** (`final: false`, 공지일 파일에 `crawled` 행이 있음, 임시 공지일, legacy 데이터 등 최종 결과에 반영하지 않는 이유. 비어 있으면 `reportable: true`), `limitations`(공지 없는 이벤트를 뺀 건수 등 보고할 때 밝힐 한계), `members_source`(`official_snapshots` / `legacy`) |
 
 모델이 쓸 수 있는 예측 행 = `yz_var`가 결측이 아니고 `embargo == False`.
 이벤트 구간 분석에 쓸 수 있는 행 = `complete == True` 이고 `crosses_split == False`.

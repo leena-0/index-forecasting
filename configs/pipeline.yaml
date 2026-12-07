@@ -75,5 +75,9 @@ event_known_from:
   "2018-02-09": "2018-02-07"
   "2018-06-28": "2018-06-26"
 
+# 보고 가능 여부 (CLAUDE.md 4.1, 이슈 #66). meta.json의 reportable = 자동 보류 사유 없음 그리고 final: true
+# 팀원이 승인한 PR로만 켠다 — 그 PR 승인이 팀원 확인이 남은 규칙(D21·D25·D26·D30·D32·D33, CLAUDE.md 6.3)의 확인이다
+final: true
+
 # 결과 저장 폴더 (레포 루트 기준, git 제외)
 out_dir: data/dev
