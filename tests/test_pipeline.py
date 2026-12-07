@@ -304,5 +304,30 @@ class MissingPolicyTest(unittest.TestCase):
             apply_missing_policy(self.reconciled(), "skip")
 
 
+class HoldReasonsTest(unittest.TestCase):
+    NOTICE = "공지 목록 출처의 이용 조건·원문 대조 미확인 (CLAUDE.md 2.4)"
+
+    def test_manual_notices_are_not_held_and_dropped_events_are_a_limitation(self):
+        from src.pipeline.__main__ import hold_reasons
+        hold, limits = hold_reasons("openapi", {"manual"}, 16)
+        self.assertEqual(hold, [])
+        self.assertEqual(len(limits), 1)
+        self.assertIn("16건", limits[0])
+
+    def test_crawled_notices_are_held(self):
+        from src.pipeline.__main__ import hold_reasons
+        hold, limits = hold_reasons("openapi", {"manual", "crawled"}, 0)
+        self.assertEqual(hold, [self.NOTICE])
+        self.assertEqual(limits, [])
+
+    def test_placeholder_announcements(self):
+        from src.pipeline.__main__ import hold_reasons
+        hold, _ = hold_reasons("openapi", None, 0)
+        self.assertEqual(hold, ["공지일이 임시값(편입일)", self.NOTICE])
+        hold, _ = hold_reasons("dev_legacy", None, 0)
+        self.assertNotIn(self.NOTICE, hold)
+        self.assertIn("가격도 legacy(네이버 수정주가)", hold)
+
+
 if __name__ == "__main__":
     unittest.main()

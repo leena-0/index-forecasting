@@ -5,7 +5,7 @@
 
 > ⚠️ `openapi`(기본): 가격·지수는 KRX Open API, 구성종목·이벤트는 손으로 내려받은 **공식 구성종목 스냅샷**과 공지 목록에서 만든다 (9절).
 > `dev_legacy`: 가격·구성종목 모두 개발용 기존 수집 데이터(네이버 수정주가, pykrx).
-> 공지 목록의 이용 조건 확인 전, 공지 없는 이벤트 제외 등 `meta.json`의 `hold_reasons`가 남아 있는 동안 수치는 결과로 보고하지 않는다 (CLAUDE.md 10.2).
+> `meta.json`이 `reportable: false`이거나 `hold_reasons`가 남아 있는 동안 수치는 결과로 보고하지 않는다 (CLAUDE.md 10.2). `limitations`(공지 없는 이벤트 제외 등)는 결과와 함께 밝힐 한계다.
 
 ## 1. 실행
 
@@ -28,7 +28,7 @@ python -m src.pipeline prepare --config configs/pipeline.yaml  # 설정 파일 �
 | `event_phases.parquet` | 이벤트 × 5구간: `start, end, complete, reason, split, crosses_split, baseline_overlaps_prev, baseline_overlaps_any_prev` |
 | `members.parquet` | `date, ticker` — 그날의 구성종목. 공통 평가의 대조군에 쓴다 (`docs/EVALUATION.md`) |
 | `event_features.parquet` | `ticker, date` + 이벤트 단위 변수 5개 (CLAUDE.md 6.2). `load_panel(..., event_features=True)`로 읽는다 |
-| `meta.json` | data_source, as_of, 사용한 config 전체, git commit, 패키지 버전, 건수 요약, **`reportable: false`와 `hold_reasons`** (공지 목록 이용 조건 미확인, 공지 없는 이벤트를 뺌, 임시 공지일, legacy 데이터 등 최종 결과에 반영하지 않는 이유), `members_source`(`official_snapshots` / `legacy`) |
+| `meta.json` | data_source, as_of, 사용한 config 전체, git commit, 패키지 버전, 건수 요약, **`reportable: false`와 `hold_reasons`** (공지일 파일에 `crawled` 행이 있음, 임시 공지일, legacy 데이터 등 최종 결과에 반영하지 않는 이유), `limitations`(공지 없는 이벤트를 뺀 건수 등 보고할 때 밝힐 한계), `members_source`(`official_snapshots` / `legacy`) |
 
 모델이 쓸 수 있는 예측 행 = `yz_var`가 결측이 아니고 `embargo == False`.
 이벤트 구간 분석에 쓸 수 있는 행 = `complete == True` 이고 `crosses_split == False`.
@@ -80,7 +80,7 @@ Open API는 유효한 KRX 당일 기준가를 야간·종가 수익률의 분모
 | `event_phases` | CLAUDE.md 4.3 | 구간별 기준점(`anchor`: `announce` 공지일 / `effective` 편입일)과 영업일 오프셋 `range: [시작, 끝]`(양 끝 포함). `announce_to_effective`(공지일 ~ 편입일 직전)는 고정 |
 | `placeholder_announce` | `effective` | 공지일이 없을 때 쓰는 임시 공지일. 지금은 편입일만 지원 — 아래 4절 |
 | `events_path` | `data/raw/events/announcements.csv` | 실제 공지일 CSV (`python -m src.events from-notices`로 생성). 설정하면 기존 구성종목 변화와 일대일 대조한 뒤 실제 공지일을 사용한다. 형식은 `docs/EVENTS.md`. `null`이면 임시 공지일 |
-| `events_missing` | `drop` | 공지일이 없는 이벤트 처리. `error` = 중단(일대일 대응 필수), `drop` = 빼고 진행(건수는 출력·meta·`hold_reasons`에 남김). 구성종목 변화가 없는 공지는 어느 쪽이든 중단 |
+| `events_missing` | `drop` | 공지일이 없는 이벤트 처리. `error` = 중단(일대일 대응 필수), `drop` = 빼고 진행(건수는 출력·meta의 `limitations`에 남김, 2026-12-07 확정 #62). 구성종목 변화가 없는 공지는 어느 쪽이든 중단 |
 | `event_known_from` | 2018-02-09, 2018-06-28 | 이벤트 단위 변수를 쓰기 시작할 공지일 (적용일 → 공지일). 아래 2.2 |
 | `out_dir` | `data/dev` | 결과 저장 폴더 (레포 루트 기준) |
 

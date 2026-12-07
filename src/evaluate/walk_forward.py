@@ -17,7 +17,7 @@
   no_baseline_post.csv              기준 구간 조건으로 빠진 이벤트의 사후 구간 ln(L^E / L^C)
   with_events/                      이벤트 단위 변수를 넣은 예측({모델}+EV)이 있을 때: 넣은 것과 뺀 것을 같은 공통 표본으로
                                     평가한 같은 파일들 + event_feature_effect.csv. 주 결과는 변수 없는 쪽이다 (위 파일들)
-  meta.json                         입력·설정·건수, prepare meta의 reportable·hold_reasons
+  meta.json                         입력·설정·건수, prepare meta의 reportable·hold_reasons·limitations
 """
 import argparse
 import datetime as dt
@@ -141,7 +141,8 @@ def evaluate(preds, data_dir, out_dir, alpha=0.10, B=1000, seed=0):
                          "phase_assignment": "target window inside phase", "ci": "effective-date bootstrap, 95%"},
             "versions": {"python": sys.version.split()[0], "pandas": pd.__version__, "numpy": np.__version__},
             "counts": counts, "prepare_meta": {k: prep_meta.get(k) for k in
-                                               ["data_source", "as_of", "git_commit", "reportable", "hold_reasons"]},
+                                               ["data_source", "as_of", "git_commit", "reportable", "hold_reasons",
+                                                "limitations"]},
             "reportable": bool(prep_meta.get("reportable", False))}
     (out_dir / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
     print(f"편입 이벤트 {counts['events']}, 윈도우별 {counts['events_by_window']}")

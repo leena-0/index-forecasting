@@ -44,6 +44,28 @@ def git_commit():
         return None
 
 
+def hold_reasons(data_source, announce_sources, n_dropped):
+    """최종 결과에 반영하지 않는 이유(hold)와, 보고할 때 함께 밝힐 한계(limitations)를 돌려준다.
+
+    announce_sources: 공지일 파일의 source_type 값 집합 (공지일 파일이 없으면 None)
+    n_dropped: 공지일이 없어 뺀 이벤트 수 (events_missing: drop, 2026-12-07 확정 #62 → 한계로 보고)
+    """
+    hold, limitations = [], []
+    if data_source == "dev_legacy":
+        hold.append("구성종목·이벤트가 legacy(개발용) 데이터")
+    if announce_sources is None:
+        hold.append("공지일이 임시값(편입일)")
+        if data_source == "openapi":  # 이벤트 유형은 공지 목록에서 오는데 그 출처를 알 수 없음
+            hold.append("공지 목록 출처의 이용 조건·원문 대조 미확인 (CLAUDE.md 2.4)")
+    elif "crawled" in announce_sources:
+        hold.append("공지 목록 출처의 이용 조건·원문 대조 미확인 (CLAUDE.md 2.4)")
+    if n_dropped:
+        limitations.append(f"공지일이 없어 뺀 이벤트 {n_dropped}건 (events_missing: drop, CLAUDE.md 2.4)")
+    if data_source == "dev_legacy":
+        hold.append("가격도 legacy(네이버 수정주가)")
+    return hold, limitations
+
+
 def apply_missing_policy(reconciled, policy):
     """공지일 결합 결과에서 공지가 없는 이벤트 처리 (configs/pipeline.yaml의 events_missing).
     error = 일대일 대응이 아니면 중단, drop = 공지 누락 이벤트를 빼고 계속.
@@ -104,6 +126,7 @@ def prepare(cfg):
         raise ValueError(f"지원하지 않는 data_source: {cfg['data_source']}")
     cal, prices, events = data["calendar"], data["prices"], data["events"]
     events_path = cfg.get("events_path")
+    announce_sources = None
     if events_path:
         path = Path(events_path)
         if not path.is_absolute():
@@ -114,7 +137,9 @@ def prepare(cfg):
         data["events"] = events
         counts["announcements"] = len(announcements)
         counts["events_dropped_no_announcement"] = len(dropped)
-        print(f"[events] 실제 공지일 {len(events)}건 결합: {path}")
+        announce_sources = set(announcements["source_type"])
+        counts["announce_source_type"] = sorted(announce_sources)
+        print(f"[events] 실제 공지일 {len(events)}건 결합: {path} (source_type {sorted(announce_sources)})")
         if len(dropped):
             by_date = dropped.groupby(["effective_date", "event_type"]).size().to_dict()
             print(f"[events] 공지일이 없어 뺀 이벤트 {len(dropped)}건 (events_missing: drop): {by_date}")
@@ -168,26 +193,19 @@ def prepare(cfg):
           f"{counts['events_crossing_split']}, 기준 구간과 이전 충격·사후 구간 겹침 "
           f"(같은 종목 {counts['baseline_overlaps_prev']}, 다른 종목 포함 {counts['baseline_overlaps_any_prev']})")
 
-    # 최종 결과에 반영하지 않는 이유 (meta.json의 hold_reasons)
-    hold = []
-    if cfg["data_source"] == "dev_legacy":
-        hold.append("구성종목·이벤트가 legacy(개발용) 데이터")
-    if events_path or cfg["data_source"] == "openapi":
-        hold.append("공지 목록 출처의 이용 조건·원문 대조 미확인 (CLAUDE.md 2.4)")
-    if not events_path:
-        hold.append("공지일이 임시값(편입일)")
-    elif counts["events_dropped_no_announcement"]:
-        hold.append(f"공지일이 없어 뺀 이벤트 {counts['events_dropped_no_announcement']}건")
-    if cfg["data_source"] == "dev_legacy":
-        hold.append("가격도 legacy(네이버 수정주가)")
-    print(f"\n[보류] 최종 결과에 반영하지 않음: {', '.join(hold)}")
+    # 최종 결과에 반영하지 않는 이유 (meta.json의 hold_reasons)와 보고할 때 밝힐 한계 (limitations)
+    hold, limitations = hold_reasons(cfg["data_source"], announce_sources,
+                                     counts.get("events_dropped_no_announcement", 0))
+    print(f"\n[보류] 최종 결과에 반영하지 않음: {', '.join(hold) or '없음'}")
+    if limitations:
+        print(f"[한계] {', '.join(limitations)}")
     meta = {"data_source": cfg["data_source"], "as_of": cfg["as_of"], "created_at": dt.datetime.now()
             .astimezone().isoformat(timespec="seconds"), "git_commit": git_commit(), "config": cfg,
             "versions": {"python": sys.version.split()[0], "pandas": pd.__version__, "numpy": np.__version__},
             "counts": counts,
             "members_source": "official_snapshots" if cfg["data_source"] == "openapi" else "legacy",
             "announce_source": "events_file" if events_path else "placeholder",
-            "reportable": False, "hold_reasons": hold, "note": "개발용 — 결과 수치로 보고하지 않는다"}
+            "reportable": False, "hold_reasons": hold, "limitations": limitations, "note": "개발용 — 결과 수치로 보고하지 않는다"}
     (out_dir / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2, default=str),
                                        encoding="utf-8")
     print(f"\n저장: {out_dir}")
