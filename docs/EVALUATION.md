@@ -46,6 +46,8 @@
 | `event_sens.csv`, `leave_one_out.csv` | 주 결과의 이벤트별 민감도, 이벤트를 하나씩 뺐을 때의 변화 (변화가 큰 순) |
 | `exclusions.csv` | variant·h·구간별 이벤트 수와 제외 이유 (이유가 빈칸이면 사용) |
 | `no_baseline_post.csv` | 기준 구간 조건으로 빠진 이벤트의 사후 구간 ln(L^E / L^C) |
+| `summary_by_regime.csv` | 공매도 제도 구간별 평균 QLIKE·MSE (CLAUDE.md 4.2). 타깃 기간 t+1 ~ t+h가 한 구간 안에 들어가는 예측만 쓰고, 경계에 걸쳐 뺀 (종목, 시점) 수는 `meta.json`의 `counts.regime_straddle_dropped` |
+| `sensitivity_by_regime.csv` | 주 결과의 편입 민감도를 편입(편출)일이 속한 공매도 제도 구간별로 집계 (열은 `sensitivity.csv`와 같고 `regime`, `rule`이 붙음). 서술용이며 제도의 효과로 해석하지 않는다 |
 
 - **이벤트 모델**: 기준 구간 첫 예측 시점의 연도 윈도우 하나. 해를 넘는 예측은 그 윈도우의 다음 해 예측을 쓴다. 공통 표본은 윈도우마다 따로 구한다.
 - **구간 배정**: 예측 시점 a−1 ~ b−h (타깃이 구간 [a, b] 안). 기준 구간 조건의 분모는 이 개수다 (h = 5는 56, h = 22는 39).
