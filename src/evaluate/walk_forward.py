@@ -15,6 +15,8 @@
   leave_one_out.csv                 주 결과에서 이벤트를 하나씩 뺐을 때의 변화
   exclusions.csv                    variant·h·구간별 이벤트 수와 제외 이유 (이유가 빈칸이면 사용)
   no_baseline_post.csv              기준 구간 조건으로 빠진 이벤트의 사후 구간 ln(L^E / L^C)
+  summary_by_regime.csv             공매도 제도 구간별 평균 손실 (타깃 기간이 한 구간 안에 들어가는 예측, CLAUDE.md 4.2)
+  sensitivity_by_regime.csv         주 결과의 편입 민감도를 편입일이 속한 공매도 제도 구간별로 집계 (src.evaluate.regimes)
   with_events/                      이벤트 단위 변수를 넣은 예측({모델}+EV)이 있을 때: 넣은 것과 뺀 것을 같은 공통 표본으로
                                     평가한 같은 파일들 + event_feature_effect.csv. 주 결과는 변수 없는 쪽이다 (위 파일들)
   meta.json                         입력·설정·건수, prepare meta의 reportable·hold_reasons·limitations
@@ -36,6 +38,7 @@ from .compare import daily_losses, dm_table, mcs
 from .event_sensitivity import (VARIANTS, aggregate, control_windows, event_losses, event_sens, leave_one_out,
                                 no_baseline_post, select_events, target_phases, usage)
 from .losses import loss_panel, summary
+from .regimes import DEFAULT_PATH as REGIMES_PATH, load_regimes, sensitivity_by_regime, summary_by_regime
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -83,7 +86,8 @@ def event_feature_effect(out_dir, horizons):
     return t[["horizon", "model", "qlike_without_minus_with", "stat", "p_value", "n"]]
 
 
-def evaluate(preds, data_dir, out_dir, alpha=0.10, B=1000, seed=0):
+def evaluate(preds, data_dir, out_dir, alpha=0.10, B=1000, seed=0, regimes=None):
+    regimes = load_regimes() if regimes is None else regimes
     prep_meta = json.loads((data_dir / "meta.json").read_text(encoding="utf-8"))
     phases = pd.read_parquet(data_dir / "event_phases.parquet")
     members = pd.read_parquet(data_dir / "members.parquet")
@@ -93,7 +97,7 @@ def evaluate(preds, data_dir, out_dir, alpha=0.10, B=1000, seed=0):
     out_dir.mkdir(parents=True, exist_ok=True)
     counts = {"events": events["excluded"].replace("", "사용").value_counts().to_dict(),
               "events_by_window": used["window"].value_counts().sort_index().to_dict()}
-    panels, sens, per_event, loo, excl, nbp = [], [], [], [], [], []
+    panels, sens, per_event, loo, excl, nbp, by_regime = [], [], [], [], [], [], []
     for h in sorted(preds[TEST_YEARS[0]]["horizon"].unique()):
         targets = test_targets(pd.read_parquet(data_dir / f"targets_h{h}.parquet"))
         by_window = {y: p[p["horizon"] == h] for y, p in preds.items()}
@@ -120,13 +124,16 @@ def evaluate(preds, data_dir, out_dir, alpha=0.10, B=1000, seed=0):
                                           on="event_id").assign(horizon=h))
                 loo.append(leave_one_out(es).assign(horizon=h))
                 nbp.append(no_baseline_post(ls, use, cfg[1]).assign(horizon=h))
+                by_regime.append(sensitivity_by_regime(es, events, regimes, B, seed).assign(horizon=h))
     panel = pd.concat(panels, ignore_index=True)
     summary(panel).to_csv(out_dir / "summary.csv", index=False)
     by_year = panel.assign(split=panel["origin_date"].dt.year)
     summary(by_year).rename(columns={"split": "test_year"}).to_csv(out_dir / "summary_by_year.csv", index=False)
+    reg, counts["regime_straddle_dropped"] = summary_by_regime(panel, calendar, regimes)
+    reg.to_csv(out_dir / "summary_by_regime.csv", index=False)
     keys = ["variant", "horizon"]
     for frames, name in [(sens, "sensitivity"), (per_event, "event_sens"), (loo, "leave_one_out"),
-                         (excl, "exclusions"), (nbp, "no_baseline_post")]:
+                         (excl, "exclusions"), (nbp, "no_baseline_post"), (by_regime, "sensitivity_by_regime")]:
         t = pd.concat(frames, ignore_index=True)
         first = [k for k in keys if k in t]
         t[first + [x for x in t.columns if x not in first]].to_csv(out_dir / f"{name}.csv", index=False)
@@ -138,7 +145,9 @@ def evaluate(preds, data_dir, out_dir, alpha=0.10, B=1000, seed=0):
             "pred_versions": sorted(pd.concat(preds.values())["version"].astype(str).unique()),
             "settings": {"loss_for_tests": "qlike", "dm_hac_lag": "h-1", "mcs_alpha": alpha, "B": B, "mcs_block": "h",
                          "seed": seed, "common_sample": True, "variants": VARIANTS,
-                         "phase_assignment": "target window inside phase", "ci": "effective-date bootstrap, 95%"},
+                         "phase_assignment": "target window inside phase", "ci": "effective-date bootstrap, 95%",
+                         "short_sale_regimes": regimes.assign(start=regimes["start"].dt.strftime("%Y-%m-%d"))
+                                                      .to_dict("records")},
             "versions": {"python": sys.version.split()[0], "pandas": pd.__version__, "numpy": np.__version__},
             "counts": counts, "prepare_meta": {k: prep_meta.get(k) for k in
                                                ["data_source", "as_of", "git_commit", "reportable", "hold_reasons",
@@ -160,14 +169,15 @@ def main(argv=None):
     ap.add_argument("--alpha", type=float, default=0.10, help="MCS 유의수준")
     ap.add_argument("--B", type=int, default=1000, help="부트스트랩 횟수 (MCS, 민감도 신뢰구간)")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--regimes", default=str(REGIMES_PATH), help="공매도 제도 구간 설정 (CLAUDE.md 4.2)")
     args = ap.parse_args(argv)
     if not args.final:
         sys.exit("테스트 구간은 한 번만 봅니다 (CLAUDE.md 4.1). 규칙과 튜닝이 끝났으면 --final을 주세요.")
     base, both = split_event_preds(load_window_preds(REPO / args.preds))
-    data_dir, out = REPO / args.data_dir, REPO / args.out
-    evaluate(base, data_dir, out, args.alpha, args.B, args.seed)
+    data_dir, out, regimes = REPO / args.data_dir, REPO / args.out, load_regimes(args.regimes)
+    evaluate(base, data_dir, out, args.alpha, args.B, args.seed, regimes)
     if both is not None:
-        evaluate(both, data_dir, out / "with_events", args.alpha, args.B, args.seed)
+        evaluate(both, data_dir, out / "with_events", args.alpha, args.B, args.seed, regimes)
         effect = event_feature_effect(out / "with_events", sorted(both[TEST_YEARS[0]]["horizon"].unique()))
         effect.to_csv(out / "with_events" / "event_feature_effect.csv", index=False)
 

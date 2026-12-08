@@ -1,0 +1,26 @@
+# 공매도 제도 구간 (CLAUDE.md 4.2, src/evaluate/regimes.py, 이슈 #64)
+# 공매도 데이터는 쓰지 않는다. 테스트 결과를 날짜 구간별로 나눠 보고하는 데만 쓴다 (walk_forward의 *_by_regime.csv).
+# start = 그 제도가 처음 적용된 거래일. 첫 구간은 start가 없다 (그 전 전체).
+# 날짜는 금융위원회 보도자료 원문으로 확인했다 (2026-12-07).
+regimes:
+  - name: allowed_pre2020
+    rule: all_allowed
+  - name: ban_2020
+    rule: full_ban
+    start: 2020-03-16
+    # 6개월 금지 → 2021-03-15까지 연장 (https://fsc.go.kr/no010101/74509, 2020-08-27)
+    # → 2021-05-02까지 연장 (https://www.fsc.go.kr/no010101/75290, 2021-02-03)
+  - name: constituents_only
+    rule: constituents_only
+    start: 2021-05-03
+    # KOSPI200·KOSDAQ150 구성종목만 재개, 나머지는 금지 유지 → 이 기간에는 편입 = 공매도 허용
+    # (https://www.fsc.go.kr/no010101/75290, https://fsc.go.kr/no010101/75830, 2021-04-29)
+  - name: ban_2023
+    rule: full_ban
+    start: 2023-11-06
+    # 2024-06-30까지 전면 금지 (https://www.fsc.go.kr/no010101/81013, 2023-11-05)
+    # → 2025-03-30까지 연장 (https://www.fsc.go.kr/no010101/82454, 2024-06-13)
+  - name: allowed_2025
+    rule: all_allowed
+    start: 2025-03-31
+    # 전 종목 재개 (https://fsc.go.kr/no010101/84216, 2025-03-21)

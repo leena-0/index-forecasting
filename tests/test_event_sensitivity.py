@@ -241,6 +241,21 @@ class WalkForwardTest(unittest.TestCase):
         for f in ("dm_h5", "mcs_h5", "exclusions", "leave_one_out", "no_baseline_post", "summary"):
             self.assertTrue((self.tmp / "out" / f"{f}.csv").exists(), f)
 
+    def test_regime_outputs(self):
+        wf.evaluate(wf.load_window_preds(self.tmp / "preds"), self.tmp, self.tmp / "out", B=50)
+        s = pd.read_csv(self.tmp / "out" / "summary_by_regime.csv")
+        total = pd.read_csv(self.tmp / "out" / "summary.csv").set_index("model")["n"]
+        meta = json.loads((self.tmp / "out" / "meta.json").read_text(encoding="utf-8"))
+        dropped = meta["counts"]["regime_straddle_dropped"]["5"]
+        self.assertEqual(int(s.loc[s["model"] == "M1", "n"].sum()) + dropped, total["M1"])
+        self.assertEqual(dropped, 3 * 3 * 4)  # 테스트 기간 안 경계 3개 × 종목 3개 × h−1
+        v = pd.read_csv(self.tmp / "out" / "sensitivity_by_regime.csv")
+        main = pd.read_csv(self.tmp / "out" / "sensitivity.csv").query("variant == 'main'")
+        self.assertEqual(v["regime"].unique().tolist(), ["ban_2020"])  # 이벤트 0의 편입일 2020-12
+        pd.testing.assert_series_equal(v.sort_values(["phase", "model"])["sens"].reset_index(drop=True),
+                                       main.sort_values(["phase", "model"])["sens"].reset_index(drop=True))
+        self.assertEqual(len(meta["settings"]["short_sale_regimes"]), 5)
+
     def test_event_itself_is_not_control(self):
         panel = pd.DataFrame([(t, d, "M", 1.0 if t != "A" else 100.0) for d in CAL[CAL.year == 2020] for t in self.tickers],
                              columns=["ticker", "origin_date", "model", "qlike"])
