@@ -56,6 +56,9 @@
 - **기준 구간 겹침**: `event_phases.parquet`의 `baseline_overlaps_prev`(같은 종목)가 True인 이벤트는 주 결과에서 빠지고 `no_baseline_post.csv`로 간다.
 - **이벤트 단위 변수**: 예측 폴더에 `{모델}+EV`가 있으면 위 파일은 변수 없는 예측만으로 만들고(주 결과), `with_events/`에 넣은 것과 뺀 것을 같은 공통 표본으로 다시 평가한다.
   `event_feature_effect.csv`는 같은 모델의 유무 비교(평균 QLIKE 차이와 DM)다. 두 결과는 공통 표본이 달라 서로 섞어 비교하지 않는다.
+- **사후 세부 분석** (#72, 테스트 결과를 본 뒤 추가): `python -m src.evaluate.model_contrast --in <위 결과 폴더> --out data/eval/rq1_detail`은
+  `event_sens.csv`만 다시 집계해 모델 쌍의 민감도 차이(`sens_pairwise.csv`, 같은 편입일 부트스트랩 추출), 구간별 손실 수준과 모델 순위(`phase_levels.csv`),
+  모델 계열별 민감도(`family_sens.csv`, `family_pairwise.csv`)를 낸다. 예측·테스트 평가는 다시 실행하지 않는다. 결과 요약은 `docs/TEST_RESULTS.md` 7절.
 - 아래 2절 5~6번은 이전 고정 분할 평가(`python -m src.evaluate`)의 방식이다.
 
 ## 2. 계산 방식과 가정
