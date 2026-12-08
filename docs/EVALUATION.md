@@ -36,7 +36,7 @@
 .venv/Scripts/python -m src.evaluate.walk_forward --preds data/preds/wf --data-dir data/dev --final
 ```
 
-`--preds` 폴더의 `w{테스트 연도}/` 다섯 개를 읽는다 (`src.tune --window`, 같은 모델·h가 모두 있어야 한다). 테스트 결과라 `--final`을 줘야 실행된다.
+`--preds` 폴더의 `w{테스트 연도}/` 다섯 개를 읽는다 (`src.tune --window`, 같은 모델·h가 모두 있어야 한다). 테스트 결과라 `--final`을 줘야 실행된다. 2026-12-08에 한 번 실행했고 다시 실행하지 않는다 (실행 기록과 결과 요약은 `docs/TEST_RESULTS.md`).
 
 | 결과 파일 | 내용 |
 |---|---|

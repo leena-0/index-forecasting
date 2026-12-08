@@ -58,7 +58,7 @@ imp_h = 평균_m (1 − L_m / L_EWMA), m ∈ {HAR, LightGBM, LSTM}. imp_h가 큰
 - 조건: 3/1/1 윈도우 5개(테스트 2020~2024, CLAUDE.md 4.1), 범위 `configs/tuning.yaml`(2026-11-25 고정), 공지 없는 이벤트 16건 제외, `reportable: false`.
   변수 없음 9개 모델 90개는 코드 `48c85e4`, 이벤트 변수 6개 모델 60개는 #55(구성종목 공식 스냅샷, 공지 기준 이벤트 유형) 뒤 코드 `d845060`에서 다시 튜닝했다.
 - 범위: 150개 조합, `--jobs 3`, 실패 0. 조합별 시간 합 약 27시간 (변수 없음은 노트북, 이벤트 변수는 데스크톱).
-  결과 `data/tuning_wf/w{테스트 연도}/`, 고른 예측 `data/preds/wf/w{테스트 연도}/`, 검증 분석 `data/eval/tuning_wf_analysis/`. 테스트 연도 예측은 보지 않았다.
+  결과 `data/tuning_wf/w{테스트 연도}/`, 고른 예측 `data/preds/wf/w{테스트 연도}/`, 검증 분석 `data/eval/tuning_wf_analysis/`. 테스트 연도 예측은 보지 않았다 (테스트 평가는 2026-12-08에 한 번, `docs/TEST_RESULTS.md`).
 - 편향 보정: 150개 중 136개가 보정 있음. 없음 14개는 모두 h = 22다 (검증 연도 2021 7개, 2022 6개, 2019 1개).
 - 범위 끝: 후보가 3개 이상인 축에서 끝 값을 고른 경우가 74개다 (LightGBM 20/20, GRU 17/20, TCN 16/20, Transformer 10/20, GARCH 9/10, EWMA 2/10).
   1·2위 검증 QLIKE 차이의 중앙값은 모델별 0.05~0.53%(설정이 없는 HAR 제외)다.
