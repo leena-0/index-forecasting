@@ -309,22 +309,29 @@ class HoldReasonsTest(unittest.TestCase):
 
     def test_manual_notices_are_not_held_and_dropped_events_are_a_limitation(self):
         from src.pipeline.__main__ import hold_reasons
-        hold, limits = hold_reasons("openapi", {"manual"}, 16)
+        hold, limits = hold_reasons("openapi", {"manual"}, 16, final=True)
         self.assertEqual(hold, [])
-        self.assertEqual(len(limits), 1)
+        self.assertEqual(len(limits), 2)
         self.assertIn("16건", limits[0])
+        self.assertIn("MANIFEST", limits[1])  # 두 사람 수집본 대조는 조건이 아니라 한계 (#66)
+
+    def test_not_final_is_held(self):
+        from src.pipeline.__main__ import hold_reasons
+        hold, _ = hold_reasons("openapi", {"manual"}, 16)
+        self.assertEqual(len(hold), 1)
+        self.assertIn("final: false", hold[0])
 
     def test_crawled_notices_are_held(self):
         from src.pipeline.__main__ import hold_reasons
-        hold, limits = hold_reasons("openapi", {"manual", "crawled"}, 0)
+        hold, limits = hold_reasons("openapi", {"manual", "crawled"}, 0, final=True)
         self.assertEqual(hold, [self.NOTICE])
-        self.assertEqual(limits, [])
+        self.assertEqual(len(limits), 1)
 
     def test_placeholder_announcements(self):
         from src.pipeline.__main__ import hold_reasons
-        hold, _ = hold_reasons("openapi", None, 0)
+        hold, _ = hold_reasons("openapi", None, 0, final=True)
         self.assertEqual(hold, ["공지일이 임시값(편입일)", self.NOTICE])
-        hold, _ = hold_reasons("dev_legacy", None, 0)
+        hold, _ = hold_reasons("dev_legacy", None, 0, final=True)
         self.assertNotIn(self.NOTICE, hold)
         self.assertIn("가격도 legacy(네이버 수정주가)", hold)
 
