@@ -17,6 +17,8 @@
   no_baseline_post.csv              기준 구간 조건으로 빠진 이벤트의 사후 구간 ln(L^E / L^C)
   summary_by_regime.csv             공매도 제도 구간별 평균 손실 (타깃 기간이 한 구간 안에 들어가는 예측, CLAUDE.md 4.2)
   sensitivity_by_regime.csv         주 결과의 편입 민감도를 편입일이 속한 공매도 제도 구간별로 집계 (src.evaluate.regimes)
+  sensitivity_wide250.csv           견고성: 편입일 ±250영업일 두 구간의 민감도 (이어 붙인 예측, src.evaluate.wide_window, CLAUDE.md 4.3)
+  exclusions_wide250.csv            위 계산의 h·구간별 이벤트 수와 제외 이유
   with_events/                      이벤트 단위 변수를 넣은 예측({모델}+EV)이 있을 때: 넣은 것과 뺀 것을 같은 공통 표본으로
                                     평가한 같은 파일들 + event_feature_effect.csv. 주 결과는 변수 없는 쪽이다 (위 파일들)
   meta.json                         입력·설정·건수, prepare meta의 reportable·hold_reasons·limitations
@@ -39,6 +41,7 @@ from .event_sensitivity import (VARIANTS, aggregate, control_windows, event_loss
                                 no_baseline_post, select_events, target_phases, usage)
 from .losses import loss_panel, summary
 from .regimes import DEFAULT_PATH as REGIMES_PATH, load_regimes, sensitivity_by_regime, summary_by_regime
+from .wide_window import HALF as WIDE_HALF, MIN_SHARE as WIDE_MIN_SHARE, wide_sensitivity
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -97,7 +100,7 @@ def evaluate(preds, data_dir, out_dir, alpha=0.10, B=1000, seed=0, regimes=None)
     out_dir.mkdir(parents=True, exist_ok=True)
     counts = {"events": events["excluded"].replace("", "사용").value_counts().to_dict(),
               "events_by_window": used["window"].value_counts().sort_index().to_dict()}
-    panels, sens, per_event, loo, excl, nbp, by_regime = [], [], [], [], [], [], []
+    panels, sens, per_event, loo, excl, nbp, by_regime, wide, wide_excl = [], [], [], [], [], [], [], [], []
     for h in sorted(preds[TEST_YEARS[0]]["horizon"].unique()):
         targets = test_targets(pd.read_parquet(data_dir / f"targets_h{h}.parquet"))
         by_window = {y: p[p["horizon"] == h] for y, p in preds.items()}
@@ -112,6 +115,9 @@ def evaluate(preds, data_dir, out_dir, alpha=0.10, B=1000, seed=0, regimes=None)
         losses = pd.concat([event_losses(loss_panel(years(p, y, y + 1), targets)[0], members, control, shifted,
                                          used[used["window"] == y]) for y, p in by_window.items()], ignore_index=True)
         st_losses = event_losses(stitched, members, control, shifted, used)
+        w_sens, w_use = wide_sensitivity(stitched, members, phases, calendar, h, B, seed)
+        wide.append(w_sens.assign(horizon=h))
+        wide_excl.append(w_use.groupby(["phase", "reason"]).size().rename("n_events").reset_index().assign(horizon=h))
         runs = [(v, losses, cfg) for v, cfg in VARIANTS.items()] + [("stitched", st_losses, VARIANTS["main"])]
         for name, ls, cfg in runs:
             use = usage(shifted, events, ls, *cfg)
@@ -133,7 +139,8 @@ def evaluate(preds, data_dir, out_dir, alpha=0.10, B=1000, seed=0, regimes=None)
     reg.to_csv(out_dir / "summary_by_regime.csv", index=False)
     keys = ["variant", "horizon"]
     for frames, name in [(sens, "sensitivity"), (per_event, "event_sens"), (loo, "leave_one_out"),
-                         (excl, "exclusions"), (nbp, "no_baseline_post"), (by_regime, "sensitivity_by_regime")]:
+                         (excl, "exclusions"), (nbp, "no_baseline_post"), (by_regime, "sensitivity_by_regime"),
+                         (wide, "sensitivity_wide250"), (wide_excl, "exclusions_wide250")]:
         t = pd.concat(frames, ignore_index=True)
         first = [k for k in keys if k in t]
         t[first + [x for x in t.columns if x not in first]].to_csv(out_dir / f"{name}.csv", index=False)
@@ -146,6 +153,7 @@ def evaluate(preds, data_dir, out_dir, alpha=0.10, B=1000, seed=0, regimes=None)
             "settings": {"loss_for_tests": "qlike", "dm_hac_lag": "h-1", "mcs_alpha": alpha, "B": B, "mcs_block": "h",
                          "seed": seed, "common_sample": True, "variants": VARIANTS,
                          "phase_assignment": "target window inside phase", "ci": "effective-date bootstrap, 95%",
+                         "wide_window": {"half": WIDE_HALF, "min_share": WIDE_MIN_SHARE, "preds": "stitched"},
                          "short_sale_regimes": regimes.assign(start=regimes["start"].dt.strftime("%Y-%m-%d"))
                                                       .to_dict("records")},
             "versions": {"python": sys.version.split()[0], "pandas": pd.__version__, "numpy": np.__version__},

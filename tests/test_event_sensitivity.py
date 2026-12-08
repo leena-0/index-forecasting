@@ -238,7 +238,8 @@ class WalkForwardTest(unittest.TestCase):
         self.assertEqual(s.loc[2024, "n"], 3 * (int((CAL.year == 2024).sum()) - 5))
         v = pd.read_csv(self.tmp / "out" / "sensitivity.csv")
         self.assertEqual(sorted(v["variant"].unique()), sorted([*es_mod.VARIANTS, "stitched"]))
-        for f in ("dm_h5", "mcs_h5", "exclusions", "leave_one_out", "no_baseline_post", "summary"):
+        for f in ("dm_h5", "mcs_h5", "exclusions", "leave_one_out", "no_baseline_post", "summary", "sensitivity_wide250",
+                  "exclusions_wide250"):
             self.assertTrue((self.tmp / "out" / f"{f}.csv").exists(), f)
 
     def test_regime_outputs(self):
