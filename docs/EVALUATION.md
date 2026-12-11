@@ -62,6 +62,9 @@
 - **사후 세부 분석 2차** (#74): `python -m src.evaluate.event_profile --preds data/preds/wf --data-dir data/dev_wf --final-dir <위 결과 폴더> --out data/eval/rq1_profile`은
   저장된 테스트 예측에서 주 결과와 같은 이벤트·구간·모델 예측을 다시 모아(예측 수·손실 합이 `event_sens.csv`와 다르면 멈춤)
   편향 x = ln(σ²/σ̂²)과 흩어짐(`bias.csv`), 실현 변동성 수준 변화(`realized.csv`), 편입일 기준 날짜별 흐름(`profile.csv`)을 낸다. 결과 요약은 `docs/TEST_RESULTS.md` 8절.
+- **사후 분석 3차** (#76): `python -m src.evaluate.naive_benchmark --preds data/preds/wf --data-dir data/dev_wf --final-dir <위 결과 폴더> --out data/eval/rq1_naive`는
+  직전 변동성 예측(Naive, pred_log_var = ln `yz_h`, 학습 없음)을 저장된 테스트 예측에 더해 같은 평가 코드로 별도 폴더에 평가한다.
+  9개 모델의 전체 손실과 이벤트별 손실 합이 주 결과와 다르면 멈춘다. `naive_pairwise.csv`는 Naive와 각 모델의 민감도 차이. 결과 요약은 `docs/TEST_RESULTS.md` 9절.
 - 아래 2절 5~6번은 이전 고정 분할 평가(`python -m src.evaluate`)의 방식이다.
 
 ## 2. 계산 방식과 가정
