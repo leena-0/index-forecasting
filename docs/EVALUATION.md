@@ -65,6 +65,9 @@
 - **사후 분석 3차** (#76): `python -m src.evaluate.naive_benchmark --preds data/preds/wf --data-dir data/dev_wf --final-dir <위 결과 폴더> --out data/eval/rq1_naive`는
   직전 변동성 예측(Naive, pred_log_var = ln `yz_h`, 학습 없음)을 저장된 테스트 예측에 더해 같은 평가 코드로 별도 폴더에 평가한다.
   9개 모델의 전체 손실과 이벤트별 손실 합이 주 결과와 다르면 멈춘다. `naive_pairwise.csv`는 Naive와 각 모델의 민감도 차이. 결과 요약은 `docs/TEST_RESULTS.md` 9절.
+- **사후 분석 4차** (#78): `python -m src.evaluate.calibration --preds data/preds/wf --data-dir data/dev_wf --final-dir <위 결과 폴더> --out data/eval/rq1_calibration`은
+  이어 붙인 테스트 예측으로 모델별 보정(`calibration.csv`: r̄ = 평균 σ²/σ̂², QLIKE = 수준 편향 + 흩어짐 분해, Mincer–Zarnowitz), HAR 대비 차이(`calibration_vs_ref.csv`),
+  예측 시점의 시장·종목 변동성(`yz_22`) 5분위별 손실·순위(`vol_levels.csv`)를 낸다. 날짜 단위 원형 블록 부트스트랩(22거래일). 모델별 n·평균 QLIKE가 `summary.csv`와 다르면 멈춘다. 결과 요약은 `docs/TEST_RESULTS.md` 10절.
 - 아래 2절 5~6번은 이전 고정 분할 평가(`python -m src.evaluate`)의 방식이다.
 
 ## 2. 계산 방식과 가정
