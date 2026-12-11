@@ -119,19 +119,26 @@ def event_sens(losses, use):
     return x
 
 
-def bootstrap_ci(values, clusters, B=1000, seed=0):
-    """편입일 단위 복원추출. values: 이벤트 × 모델, clusters: 이벤트의 편입일. 돌려주는 것: (하한, 상한) 모델별 95%."""
+def bootstrap_means(values, clusters, B=1000, seed=0):
+    """편입일 단위 복원추출한 이벤트 평균 (B × 모델). 편입일이 2개 미만이면 None."""
     codes, uniq = pd.factorize(clusters)
     G = len(uniq)
     if G < 2:
-        nan = np.full(values.shape[1], np.nan)
-        return nan, nan
+        return None
     S = np.zeros((G, values.shape[1]))
     np.add.at(S, codes, values)
     size = np.bincount(codes, minlength=G)
     draw = np.random.default_rng(seed).integers(0, G, size=(B, G))
     W = np.stack([np.bincount(d, minlength=G) for d in draw])
-    means = (W @ S) / (W @ size)[:, None]
+    return (W @ S) / (W @ size)[:, None]
+
+
+def bootstrap_ci(values, clusters, B=1000, seed=0):
+    """편입일 단위 복원추출. values: 이벤트 × 모델, clusters: 이벤트의 편입일. 돌려주는 것: (하한, 상한) 모델별 95%."""
+    means = bootstrap_means(values, clusters, B, seed)
+    if means is None:
+        nan = np.full(values.shape[1], np.nan)
+        return nan, nan
     return np.percentile(means, 2.5, axis=0), np.percentile(means, 97.5, axis=0)
 
 
