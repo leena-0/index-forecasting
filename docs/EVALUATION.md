@@ -59,6 +59,9 @@
 - **사후 세부 분석** (#72, 테스트 결과를 본 뒤 추가): `python -m src.evaluate.model_contrast --in <위 결과 폴더> --out data/eval/rq1_detail`은
   `event_sens.csv`만 다시 집계해 모델 쌍의 민감도 차이(`sens_pairwise.csv`, 같은 편입일 부트스트랩 추출), 구간별 손실 수준과 모델 순위(`phase_levels.csv`),
   모델 계열별 민감도(`family_sens.csv`, `family_pairwise.csv`)를 낸다. 예측·테스트 평가는 다시 실행하지 않는다. 결과 요약은 `docs/TEST_RESULTS.md` 7절.
+- **사후 세부 분석 2차** (#74): `python -m src.evaluate.event_profile --preds data/preds/wf --data-dir data/dev_wf --final-dir <위 결과 폴더> --out data/eval/rq1_profile`은
+  저장된 테스트 예측에서 주 결과와 같은 이벤트·구간·모델 예측을 다시 모아(예측 수·손실 합이 `event_sens.csv`와 다르면 멈춤)
+  편향 x = ln(σ²/σ̂²)과 흩어짐(`bias.csv`), 실현 변동성 수준 변화(`realized.csv`), 편입일 기준 날짜별 흐름(`profile.csv`)을 낸다. 결과 요약은 `docs/TEST_RESULTS.md` 8절.
 - 아래 2절 5~6번은 이전 고정 분할 평가(`python -m src.evaluate`)의 방식이다.
 
 ## 2. 계산 방식과 가정
