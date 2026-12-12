@@ -95,3 +95,25 @@ flowchart LR
 ## 질문 2 : 편입 비중 조정
 
 ...
+
+## 데이터와 재현
+
+데이터 파일은 레포에 넣지 않습니다(`.gitignore`의 `data/*`). 아래 두 방법 중 하나로 `data/` 폴더를 준비합니다.
+
+- **공유 폴더**: 원천 데이터, 전처리 결과, 예측, 평가 결과를 [Google Drive 폴더](https://drive.google.com/drive/folders/1PaucorA8MQUl6a8ThNA2wNEkCbRt1uEW?usp=sharing)에 모았습니다. 평가·검토용입니다.
+  KRX Open API 데이터는 출처가 「한국거래소 통계정보」이며, 이용 조건에 따라 재배포하지 마세요.
+- **직접 수집**: KRX Open API 인증키를 받아 `.env`에 넣고(`.env.example` 참고) 수집합니다. 구성종목 스냅샷과 공지 목록은 `data/manual/`에 직접 내려받습니다. 수집 결과는 `data/MANIFEST.csv`의 해시로 확인합니다. 자세한 방법은 [docs/PIPELINE.md](docs/PIPELINE.md)에 있습니다.
+
+공유 폴더를 레포의 `data/` 아래에 그대로 풀면 됩니다. 어느 폴더부터 받았는지에 따라 시작 단계를 고를 수 있습니다.
+
+| 폴더 | 내용 | 다음 실행 |
+| --- | --- | --- |
+| `raw/openapi/` | 코스닥 일별매매정보·지수 일별시세·종목기본정보 (2015년 첫 거래일 ~ 2025-12-30) | `python -m src.pipeline prepare` (결과는 `configs/pipeline.yaml`의 `out_dir`) |
+| `manual/krx_constituents/` | KOSDAQ 150 공식 구성종목 스냅샷 129개 | (prepare 입력) |
+| `manual/events/`, `raw/events/` | KRX 공지 목록(수작업 정리)과 공지일 결합 결과 | (prepare 입력, `python -m src.events from-notices`로 다시 생성 가능) |
+| `manual/etf_pdf/` | KODEX 코스닥150 ETF 월말 보유 비중 123개 | 질문 2 기준 포트폴리오 |
+| `dev_wf/` | prepare 결과: 특성·타깃(h = 5, 22)·구성종목·이벤트 구간 (기준일 2024-12-30). 테스트 평가에 쓴 자료 | `python -m src.tune --window <연도> --data-dir data/dev_wf ...` |
+| `preds/wf/` | 윈도우별 선택 모델의 예측(테스트 다음 해까지). 고른 하이퍼파라미터·편향 보정은 파일마다 `*.meta.json`에, 150개를 모은 표는 `selected_hyperparams.csv` | `python -m src.evaluate.walk_forward --preds data/preds/wf --data-dir data/dev_wf --out <새 폴더> --final` |
+| `eval/` | 테스트 평가(`walk_forward_final`)와 사후 분석(`rq1_*`) 결과 | 결과 확인용 ([docs/TEST_RESULTS.md](docs/TEST_RESULTS.md)) |
+
+테스트 평가는 한 번만 실행했고, 그 결과가 `eval/walk_forward_final`입니다. 같은 예측으로 결과를 다시 확인할 때는 `--out`에 다른 폴더를 지정하세요. 사후 분석 명령은 [docs/EVALUATION.md](docs/EVALUATION.md)에 있습니다.
