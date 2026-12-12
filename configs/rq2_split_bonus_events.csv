@@ -1,0 +1,15 @@
+ticker,company,event_type,event_date,record_date,shares_after_per_before,source_url,notes,pre_issue_shares,issued_shares
+082920,비츠로셀,bonus_issue,2016-03-18,2016-03-21,1.1,https://www.yna.co.kr/amp/view/AKR20160302137200008,1주당 신주 0.1주,,
+064260,다날,bonus_issue,2016-06-16,2016-06-17,1.5,https://www.danal.co.kr/files/invest/announcement/%5B%EB%8B%A4%EB%82%A0%5D%EC%82%AC%EC%97%85%EB%B3%B4%EA%B3%A0%EC%84%9C%282021.03.23%29.pdf,유상증자도 함께 진행된 기업의 무상증자 권리락,,
+114570,지스마트글로벌,bonus_issue,2018-11-08,2018-11-09,4,https://kind.krx.co.kr/external/2018/10/25/000295/20181025000682/11307.htm,1주당 신주 3주,,
+145020,휴젤,bonus_issue,2020-07-08,2020-07-09,3,https://kind.krx.co.kr/external/2021/03/18/001779/20210318007502/11011.htm,1주당 신주 2주; 자기주식 144580주에는 미배정,4319765,8350370
+263750,펄어비스,stock_split,2021-04-16,2021-04-16,5,https://kind.krx.co.kr/external/2021/04/15/000574/20210415001235/70795.htm,1주를 5주로 분할; 거래정지 후 재개,,
+383310,에코프로에이치엔,bonus_issue,2021-07-29,2021-07-30,4,https://kind.krx.co.kr/external/2021/10/08/000230/20211008000563/00650.htm,1주당 신주 3주,,
+247540,에코프로비엠,bonus_issue,2022-06-27,2022-06-28,4,https://kind.krx.co.kr/external/2022/06/02/000567/20220602001247/10601.htm,1주당 신주 3주,,
+257720,실리콘투,bonus_issue,2022-07-14,2022-07-15,6,https://kind.krx.co.kr/external/2024/03/20/000336/20240320001897/11011.htm,1주당 신주 5주,,
+183490,엔지켐생명과학,bonus_issue,2022-08-17,2022-08-18,6,https://kind.krx.co.kr/external/2022/07/27/000159/20220727000494/11307.htm,1주당 신주 5주,,
+403870,HPSP,bonus_issue,2023-03-16,2023-03-17,4,https://stock.mk.co.kr/news/disclosure/template/20286,1주당 신주 3주,,
+205470,휴마시스,bonus_issue,2023-03-24,2023-03-27,4,https://kind.krx.co.kr/external/2023/03/10/000566/20230310001440/11307.htm,1주당 신주 3주; 자기주식 2088777주 제외,33910335,95464674
+299900,위지윅스튜디오,bonus_issue,2023-05-02,2023-05-03,4,https://kind.krx.co.kr/external/2023/04/14/000163/20230414000446/11307.htm,1주당 신주 3주,,
+092040,아미코젠,bonus_issue,2023-12-13,2023-12-14,2,https://kind.krx.co.kr/external/2023/10/20/000124/20231020000287/10601.htm,1주당 신주 1주,,
+425040,티이엠씨,bonus_issue,2024-01-02,2024-01-03,2,https://kind.krx.co.kr/external/2023/12/18/000084/20231218000219/11307.htm,1주당 신주 1주,,

@@ -1,0 +1,26 @@
+ticker,event_type,successor_ticker,shares_per_old_share,cash_per_old_share,source_url,settlement_status,notes
+016170,merger,035720,,,https://kind.krx.co.kr/external/2018/05/18/000665/20180518001405/11344.htm,ratio_unverified,카카오 흡수합병
+023890,merger,000240,3.3920964,,https://kind.krx.co.kr/external/2021/01/29/001043/20210129002564/00591.htm,ratio_verified,한국앤컴퍼니 흡수합병
+024660,merger,136480,0.2564706,,https://kind.krx.co.kr/external/2023/08/11/001009/20230811002835/11012.htm,ratio_needs_primary_confirmation,제일홀딩스 흡수합병 후 하림홀딩스로 상호변경
+028150,merger,007070,4.2236834,,https://kind.krx.co.kr/external/2021/05/11/000617/20210511001267/10081.htm,ratio_verified,GS리테일 흡수합병
+031390,merger,144510,,,https://kind.krx.co.kr/external/2021/11/12/000981/20211112002018/70769.htm,ratio_unverified,녹십자랩셀 흡수합병 후 지씨셀로 상호변경
+036490,merger,034730,,,https://kind.krx.co.kr/external/2021/12/07/000398/20211207001097/11344.htm,ratio_unverified,SK 흡수합병
+041140,merger,225570,,,https://kind.krx.co.kr/external/2022/04/12/000398/20220412001112/70769.htm,ratio_unverified,넷게임즈 흡수합병 후 넥슨게임즈로 상호변경
+046140,share_exchange,034120,,,https://kind.krx.co.kr/external/2023/09/05/000361/20230905000837/11347.htm,ratio_unverified,SBS 완전자회사 편입
+048260,voluntary_delisting,,,,https://kind.krx.co.kr/external/2023/08/02/000118/20230802000146/70476.htm,tender_terms_unverified,공개매수 후 자진상장폐지
+065160,involuntary_delisting,,,,https://kind.krx.co.kr/external/2019/04/26/001132/20190426002398/70780.htm,final_sale_price_available,감사의견 거절 관련 상장폐지
+065620,involuntary_delisting,,,,https://www.paxnet.co.kr/news/065620/disclosureView?articleId=20210727147611&currentPageNo=1&objId=A20210727147611&stockCode=065620,final_sale_price_available,감사의견 거절 관련 상장폐지
+066270,cash_share_exchange,017670,,,https://kind.krx.co.kr/external/2017/01/31/000725/20170131001869/11347.htm,cash_amount_unverified,SK텔레콤 주식 대신 현금 교부
+069110,involuntary_delisting,,,,https://kind.krx.co.kr/external/2023/09/25/000742/20230925001606/70780.htm,final_sale_price_available,정리매매 후 상장폐지
+073070,involuntary_delisting,,,,https://kind.krx.co.kr/external/2021/05/24/000481/20210524001458/70769.htm,final_sale_price_available,정리매매 후 상장폐지
+085370,share_exchange,,,,https://kind.krx.co.kr/external/2023/10/24/000255/20231024000685/11347.htm,consideration_unverified,완전자회사 편입
+091990,merger,068270,,,https://kind.krx.co.kr/external/2023/09/12/000495/20230912001363/10081.htm,ratio_unverified,셀트리온 흡수합병
+108790,merger,035080,2.4628891,,https://kind.krx.co.kr/external/2020/04/28/000142/20200428000196/00591.htm,ratio_verified,인터파크홀딩스 흡수합병 후 인터파크로 상호변경
+114120,involuntary_delisting,,,,https://www.k5.co.kr/stock/114120/official_notice,final_sale_price_available,가처분 신청으로 정리매매가 연기되었다가 2024-02-14 종료
+114570,involuntary_delisting,,,,https://kind.krx.co.kr/external/2021/11/26/000494/20211126000635/70631.htm,final_sale_price_available,상장폐지 결정 소송 후 정리매매
+115960,share_exchange,161890,0.2915837,,https://kind.krx.co.kr/external/2023/11/01/000056/20231101000083/10601.htm,ratio_verified,한국콜마 완전자회사 편입
+119860,cash_share_exchange,,,,https://kind.krx.co.kr/external/2024/08/08/000309/20240808000764/11347.htm,cash_amount_unverified,비상장 완전모회사 편입
+123100,merger,240810,0.7394724,,https://kind.krx.co.kr/external/2023/05/15/000472/20230515000931/11013.htm,ratio_verified,원익아이피에스 흡수합병
+130960,merger,035760,0.4104397,,https://kind.krx.co.kr/external/2018/04/09/000422/20180409001019/10081.htm,ratio_verified,CJ오쇼핑 흡수합병 후 CJ ENM으로 상호변경
+287410,share_exchange,,,,https://kind.krx.co.kr/external/2024/10/23/000538/20241023001428/70746.htm,consideration_unverified,비상장 완전모회사 편입
+290510,merger,119860,0.3066165,,https://kind.krx.co.kr/external/2022/08/16/001969/20220816006242/11344.htm,ratio_verified,다나와 흡수합병 후 커넥트웨이브로 상호변경
