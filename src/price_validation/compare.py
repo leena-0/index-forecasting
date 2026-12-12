@@ -39,11 +39,13 @@ def load_krx(openapi_dir, start=None, end=None, tickers=None):
     """Open API 원본에서 기준가 수익률과 기준가 변경 여부를 만든다."""
     wanted = set(tickers) if tickers else None
     parts = []
+    calendar = []
     for date, path in _krx_files(openapi_dir, start, end):
         # 휴장일 표시 파일은 0행·0열 parquet이므로 열을 지정해 읽으면 ArrowInvalid가 난다.
         raw = pd.read_parquet(path)
         if raw.empty:
             continue
+        calendar.append(date)
         missing = set(KRX_COLS) - set(raw.columns)
         if missing:
             raise ValueError(f"{path}: KRX 필수 열 누락 {sorted(missing)}")
@@ -64,7 +66,7 @@ def load_krx(openapi_dir, start=None, end=None, tickers=None):
             | (prices["volume"].fillna(0) == 0))
     prices.loc[halt, RAW_COLS] = np.nan
     prices = flag_corp_actions(prices)
-    prices = add_base_prices(prices)
+    prices = add_base_prices(prices, calendar=calendar)
 
     previous_close = prices.groupby("ticker", sort=False)["close"].shift(1)
     comparable_base = prices["base_price"].notna() & previous_close.notna()
@@ -74,12 +76,13 @@ def load_krx(openapi_dir, start=None, end=None, tickers=None):
     reference = prices["base_price"].where(prices["base_price_valid"])
     prices["krx_ret"] = np.log(prices["close"] / reference)
     prices["krx_overnight"] = np.log(prices["open"] / reference)
+    prices["raw_return"] = prices["close"] / previous_close - 1
 
     if start is not None:
         prices = prices[prices["date"] >= pd.Timestamp(start)]
     if end is not None:
         prices = prices[prices["date"] <= pd.Timestamp(end)]
-    return prices[["ticker", "date", "krx_ret", "krx_overnight", "base_price",
+    return prices[["ticker", "date", "close", "raw_return", "krx_ret", "krx_overnight", "base_price",
                    "base_price_valid", "base_adjustment", "corp_action"]].reset_index(drop=True)
 
 
