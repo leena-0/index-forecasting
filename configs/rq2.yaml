@@ -1,0 +1,15 @@
+# RQ2 포트폴리오 실행 설정 (docs/RQ2_DESIGN.md, docs/RQ2_RULES.md)
+#
+# 테스트 기간(2020–2024) 실행은 final: true일 때만 한다 (src/rq2_portfolio/backtest.py가 확인).
+# final은 팀원이 승인한 PR로만 켠다. 그 PR 승인이 docs/RQ2_RULES.md 고정 규칙의 확인이다.
+# 테스트는 한 번만 실행하고, 결과를 본 뒤 아래 값을 바꾸지 않는다 (CLAUDE.md 4.1, 10장 3).
+final: false
+
+# 편입 이벤트 구간: 편입일(0일) ~ +event_window_days−1 영업일 (RQ1 단기 충격 구간과 같음)
+event_window_days: 22
+
+# 위탁수수료 등 기타 편도 비용 (연구 가정). base가 주 결과, 나머지는 민감도
+commission:
+  zero: 0.0
+  base: 0.00015
+  double: 0.00030
