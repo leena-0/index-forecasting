@@ -12,7 +12,8 @@ Git에서는 제외된다.
 .venv/bin/python -m src.rq2_portfolio.validation_2019
 .venv/bin/python -m src.rq2_portfolio.validation_2019_run
 .venv/bin/python -m src.rq2_portfolio.action_triage
-.venv/bin/python -m src.rq2_portfolio.test_2020_2024_run
+# 2020–2024 개발용 실행기(test_2020_2024_run)는 2026-12-14에 삭제했다.
+# 테스트 실행은 docs/RQ2_RULES.md의 backtest (final: true 필요)로만 한다.
 ```
 
 ## 2020–2024 개발용 실행 (2026-12-14)
