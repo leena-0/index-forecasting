@@ -19,6 +19,30 @@ from .core import PortfolioError
 from .event_pdf import combine_pdf_snapshots
 
 
+def start_of_day_weights(snapshots: pd.DataFrame) -> pd.DataFrame:
+    """PDF D일 비중을 D일 수익률 반영 전 비중으로 바꾼다.
+
+    PDF의 `시가총액 구성비중`(`equity_weight_pct`)은 `시가총액` = 주식수 × D일 종가로
+    계산돼 D일 수익률이 이미 들어 있다. `평가금액`(`valuation`) = 주식수 × D−1일 종가이므로
+    D일 시작 비중은 ``w_i = 평가금액_i / Σ_j 평가금액_j`` (주식만, 현금 제외)이다.
+    2020–2024 PDF 18개를 Open API 원종가와 대조해 두 열의 가격 기준을 확인했다
+    (#80, docs/RQ2_TEST_RESULTS.md). 원래 값은 `close_weight_pct`로 남긴다.
+    """
+    if "valuation" not in snapshots:
+        raise PortfolioError("ETF 스냅샷에 평가금액(valuation) 열이 없습니다")
+    snap = snapshots.copy()
+    snap["snapshot_date"] = pd.to_datetime(snap["snapshot_date"])
+    value = pd.to_numeric(snap["valuation"], errors="coerce")
+    if value.isna().any() or (value < 0).any():
+        raise PortfolioError("ETF 스냅샷 평가금액이 결측이거나 음수입니다")
+    total = value.groupby(snap["snapshot_date"]).transform("sum")
+    if (total <= 0).any():
+        raise PortfolioError("ETF 스냅샷 평가금액 합계가 0 이하입니다")
+    snap["close_weight_pct"] = snap["equity_weight_pct"]
+    snap["equity_weight_pct"] = value / total * 100.0
+    return snap
+
+
 def build_price_drift(
     snapshots: pd.DataFrame,
     returns: pd.DataFrame,
@@ -195,6 +219,7 @@ def main() -> None:
     args = parser.parse_args()
     snapshots = pd.read_parquet(args.snapshots)
     snapshots, event_sources = combine_pdf_snapshots(snapshots, args.events)
+    snapshots = start_of_day_weights(snapshots)
     returns = pd.read_parquet(args.returns, columns=["date", "ticker", "return", "adjusted_close"])
     no_trade_evidence = pd.read_parquet(args.no_trade_evidence) if args.no_trade_evidence.is_file() else None
     calendar = pd.DatetimeIndex(sorted(returns["date"].unique()))
@@ -215,7 +240,8 @@ def main() -> None:
                "missing_return_rows": len(missing), "no_trade_evidence_used": no_trade_evidence is not None,
                "no_trade_carried_rows": int(quality["no_trade_carried"].sum()),
                "cross_gap_revalued_rows": int(quality["cross_gap_revalued"].sum()),
-               "availability_verified": False}
+               "availability_verified": False,
+               "snapshot_weight_basis": "valuation (shares x previous close); D-day start-of-day weight"}
     (args.out / "meta.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(summary, ensure_ascii=False, indent=2))
 

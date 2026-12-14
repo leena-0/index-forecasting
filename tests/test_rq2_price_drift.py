@@ -5,7 +5,8 @@ import unittest
 import numpy as np
 import pandas as pd
 
-from src.rq2_portfolio.price_drift import build_price_drift
+from src.rq2_portfolio.core import PortfolioError
+from src.rq2_portfolio.price_drift import build_price_drift, start_of_day_weights
 
 
 class PriceDriftTest(unittest.TestCase):
@@ -28,6 +29,27 @@ class PriceDriftTest(unittest.TestCase):
         self.assertTrue(quality.after_complete.all())
         self.assertFalse(quality.availability_verified.any())
         self.assertTrue(missing.empty)
+
+    def test_start_of_day_weights_use_previous_close_valuation(self):
+        # 주식수 10, 10 · 전일 종가 100, 100 · 당일 종가 110, 90 (PDF 시가총액 비중 55:45)
+        snapshots = pd.DataFrame({"snapshot_date": ["2024-01-02"] * 2, "ticker": ["000001", "000002"],
+                                  "valuation": [1000.0, 1000.0], "market_value": [1100.0, 900.0],
+                                  "equity_weight_pct": [55.0, 45.0]})
+        out = start_of_day_weights(snapshots).set_index("ticker")
+        self.assertAlmostEqual(out.loc["000001", "equity_weight_pct"], 50.0)
+        self.assertAlmostEqual(out.loc["000001", "close_weight_pct"], 55.0)
+        # D일 수익률(+10%, −10%)을 반영하면 PDF의 시가총액 비중으로 돌아간다
+        days = pd.bdate_range("2024-01-02", periods=1)
+        returns = pd.DataFrame({"date": [days[0]] * 2, "ticker": ["000001", "000002"], "return": [0.10, -0.10]})
+        daily, _, _ = build_price_drift(out.reset_index(), returns, days)
+        after = daily.set_index("ticker").weight_after_return
+        self.assertAlmostEqual(after["000001"], 0.55)
+
+    def test_start_of_day_weights_rejects_missing_valuation(self):
+        snapshots = pd.DataFrame({"snapshot_date": ["2024-01-02"], "ticker": ["000001"],
+                                  "valuation": [np.nan], "equity_weight_pct": [100.0]})
+        with self.assertRaises(PortfolioError):
+            start_of_day_weights(snapshots)
 
     def test_missing_return_blocks_whole_day_until_next_snapshot(self):
         days = pd.bdate_range("2024-01-02", periods=4)
