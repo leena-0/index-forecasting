@@ -259,5 +259,9 @@ def run_pair(
                      "adjusted_return": adjusted_result["net_return"],
                      "baseline_cost": base_result["cost"], "adjusted_cost": adjusted_result["cost"],
                      "baseline_turnover": base_result["turnover"],
-                     "adjusted_turnover": adjusted_result["turnover"]})
+                     "adjusted_turnover": adjusted_result["turnover"],
+                     # ½ Σ_i |w_A,i − w_미조정,i| (종가 평가 비중, 현금 포함)
+                     "weight_gap": 0.5 * sum(
+                         abs(adjusted_result["weights"].get(t, 0.0) - base_result["weights"].get(t, 0.0))
+                         for t in set(adjusted_result["weights"]) | set(base_result["weights"]))})
     return pd.DataFrame(rows)

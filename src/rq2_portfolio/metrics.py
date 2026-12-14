@@ -11,12 +11,22 @@
 - 연수 = 날짜 수 / 252. 수익률은 비용 차감 후(net)가 주 결과이고, 비용 전(gross)도 함께 낸다:
   gross_t = (nav_t + cost_t) / nav_{t−1} − 1
 - 첫 체결일(현금에서 처음 매수하는 날)은 회전율·비용 합계에서 뺀다. 두 전략에 같은 영향이다.
+- 비중 차이: 일별 ½ Σ_i |w_A,i − w_미조정,i|의 평균 (A안이 실제로 다르게 보유한 크기)
+- 위험 차이 검정 (Engle & Colacito, 2006의 방식, Diebold & Mariano, 1995):
+      d_t = r_A,t² − r_미조정,t²,   DM = d̄ / sqrt(Ω̂ / T),   p = 표준정규 양측
+  Ω̂는 Newey–West(Bartlett) 장기분산, 시차 = h (리밸런싱 주기 동안 두 전략의 비중 차이가 유지됨).
+  DM < 0이면 A안의 제곱 수익률(위험)이 작다. 비용 차감 후(net) 수익률로 한다.
+  이벤트 구간은 이어지지 않은 날짜를 이어 붙여 계산한다(근사).
 """
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 import pandas as pd
+
+from src.evaluate.compare import newey_west_var
 
 ANNUAL = 252
 
@@ -37,8 +47,17 @@ def prepare_daily(daily: pd.DataFrame) -> pd.DataFrame:
     return frame
 
 
+def risk_dm_test(adjusted: pd.Series, baseline: pd.Series, lag: int) -> dict:
+    """d_t = r_A² − r_미조정²의 DM 검정 (모듈 docstring). 돌려주는 것: mean_diff, stat, p_value, n."""
+    d = np.asarray(adjusted, dtype=float) ** 2 - np.asarray(baseline, dtype=float) ** 2
+    omega = newey_west_var(d, lag)
+    stat = d.mean() / math.sqrt(omega / len(d)) if omega > 0 else float("nan")
+    p = math.erfc(abs(stat) / math.sqrt(2)) if np.isfinite(stat) else float("nan")
+    return {"mean_diff": float(d.mean()), "stat": float(stat), "p_value": float(p), "n": len(d)}
+
+
 def summarize(daily: pd.DataFrame, benchmark: pd.DataFrame, dates: pd.DatetimeIndex,
-              *, first_trade_date: pd.Timestamp) -> dict:
+              *, first_trade_date: pd.Timestamp, horizon: int) -> dict:
     """주어진 날짜 집합의 지표. `daily`는 prepare_daily 결과다."""
     frame = daily.merge(benchmark[["date", "benchmark_return"]], on="date", how="left", validate="one_to_one")
     frame = frame[frame["date"].isin(dates)]
@@ -66,6 +85,9 @@ def summarize(daily: pd.DataFrame, benchmark: pd.DataFrame, dates: pd.DatetimeIn
         out[f"cost_annual_{side}"] = trade[f"{side}_cost_rate"].sum() / years
     out["turnover_annual_extra"] = out["turnover_annual_adjusted"] - out["turnover_annual_baseline"]
     out["cost_annual_extra"] = out["cost_annual_adjusted"] - out["cost_annual_baseline"]
+    out["weight_gap_mean"] = frame["weight_gap"].mean()
+    test = risk_dm_test(frame["adjusted_return"], frame["baseline_return"], lag=horizon)
+    out.update({f"risk_dm_{k}": v for k, v in test.items() if k != "n"})
     return out
 
 

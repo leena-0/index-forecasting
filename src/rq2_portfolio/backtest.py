@@ -196,7 +196,8 @@ def run(root: Path, period_name: str, out: Path | None = None) -> dict:
                 daily = daily.assign(horizon=h, model=model, commission_scenario=scenario)
                 daily_out.append(daily)
                 for scope, scope_dates in scopes.items():
-                    metrics = summarize(daily, bench, scope_dates, first_trade_date=orders[0].execution_date)
+                    metrics = summarize(daily, bench, scope_dates, first_trade_date=orders[0].execution_date,
+                                        horizon=h)
                     metric_rows.append({"model": model, "horizon": h, "commission_scenario": scenario,
                                         "commission": float(commission), "scope": scope, **metrics})
     out.mkdir(parents=True, exist_ok=True)

@@ -47,16 +47,30 @@ class MetricsTest(unittest.TestCase):
             "adjusted_cost": [0.0, 0.0, 0.0, 0.0],
             "baseline_turnover": [0.0, 0.2, 0.0, 0.0],
             "adjusted_turnover": [0.0, 0.4, 0.0, 0.0],
+            "weight_gap": [0.0, 0.1, 0.1, 0.1],
         })
         bench = pd.DataFrame({"date": dates, "benchmark_return": [0.0, 0.01, -0.01, 0.01]})
         frame = prepare_daily(daily)
-        out = summarize(frame, bench, dates, first_trade_date=pd.Timestamp("2019-12-31"))
+        out = summarize(frame, bench, dates, first_trade_date=pd.Timestamp("2019-12-31"),
+                        horizon=5)
         self.assertAlmostEqual(out["net_vol_baseline"], daily.baseline_return.std() * np.sqrt(252))
         self.assertAlmostEqual(out["net_te_baseline"], 0.0)
         self.assertAlmostEqual(out["net_te_adjusted"],
                                (daily.adjusted_return - bench.benchmark_return).std() * np.sqrt(252))
         # 한쪽 회전율 = ½ Σ|거래|, 연율 = 합 / (일수/252)
         self.assertAlmostEqual(out["turnover_annual_extra"], (0.2 - 0.1) / (4 / 252))
+        self.assertAlmostEqual(out["weight_gap_mean"], 0.075)
+        self.assertGreater(out["risk_dm_mean_diff"], 0)  # A안 제곱 수익률이 더 큼
+
+    def test_risk_dm_matches_rq1_dm(self):
+        from src.evaluate.compare import dm_test
+        from src.rq2_portfolio.metrics import risk_dm_test
+        rng = np.random.default_rng(0)
+        a, b = rng.normal(0, 0.01, 300), rng.normal(0, 0.012, 300)
+        mine = risk_dm_test(a, b, lag=4)
+        ref = dm_test(a ** 2, b ** 2, h=5)  # RQ1 dm_test의 시차 = h − 1
+        self.assertAlmostEqual(mine["stat"], ref["stat"])
+        self.assertLess(mine["stat"], 0)
 
     def test_cost_rate_uses_pre_trade_value(self):
         daily = pd.DataFrame({"date": pd.bdate_range("2020-01-01", periods=2), "baseline_nav": [1.0, 0.99],
