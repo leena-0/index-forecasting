@@ -62,6 +62,47 @@ class PortfolioTest(unittest.TestCase):
         with self.assertRaisesRegex(PortfolioError, "당일 가격 행"):
             portfolio.close({})
 
+    def test_continuous_merger_revalues_at_listing_close_without_trade(self):
+        portfolio = Portfolio()
+        portfolio.close({"old": 100.0}, target={"old": 1.0})
+        portfolio.close({"old": None}, halted={"old"})
+        bridge = portfolio.apply_merger_continuous(
+            "old", "new", shares_per_old_share=0.5, old_raw_close=100.0,
+            successor_raw_close=150.0, successor_adjusted_close=75.0)
+        self.assertAlmostEqual(bridge["successor_value_at_listing_close"], 0.75)
+        self.assertAlmostEqual(bridge["successor_adjusted_units_added"], 0.01)
+        self.assertNotIn("old", portfolio.units)
+        listing = portfolio.close({"new": 75.0})
+        self.assertAlmostEqual(listing["net_return"], -0.25)
+        self.assertEqual(listing["trades"], {})
+        self.assertAlmostEqual(sum(listing["weights"].values()), 1)
+
+    def test_continuous_merger_requires_old_holding_and_valid_prices(self):
+        portfolio = Portfolio()
+        with self.assertRaises(PortfolioError):
+            portfolio.apply_merger_continuous(
+                "old", "new", shares_per_old_share=0.5, old_raw_close=100,
+                successor_raw_close=150, successor_adjusted_close=75)
+        portfolio.close({"old": 100}, target={"old": 1.0})
+        before = portfolio.units.copy()
+        with self.assertRaises(PortfolioError):
+            portfolio.apply_merger_continuous(
+                "old", "new", shares_per_old_share=0.5, old_raw_close=0,
+                successor_raw_close=150, successor_adjusted_close=75)
+        self.assertEqual(portfolio.units, before)
+
+    def test_continuous_merger_adds_to_existing_successor_holding(self):
+        portfolio = Portfolio()
+        portfolio.close({"old": 100.0, "new": 50.0}, target={"old": 0.5, "new": 0.5})
+        prior_successor_units = portfolio.units["new"]
+        bridge = portfolio.apply_merger_continuous(
+            "old", "new", shares_per_old_share=0.5, old_raw_close=100.0,
+            successor_raw_close=60.0, successor_adjusted_close=30.0)
+        self.assertAlmostEqual(portfolio.units["new"],
+                               prior_successor_units + bridge["successor_adjusted_units_added"])
+        result = portfolio.close({"new": 30.0})
+        self.assertAlmostEqual(result["nav"], 0.45)
+
     def test_price_audit_distinguishes_missing_close_from_reopen_return(self):
         dates = pd.to_datetime(["2024-01-02", "2024-01-03", "2024-01-04"])
         members = pd.DataFrame({"date": dates, "ticker": "000001"})

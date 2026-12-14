@@ -63,6 +63,46 @@ class Portfolio:
     last_price: dict[str, float] = field(default_factory=dict)
     previous_nav: float = 1.0
 
+    def apply_merger_continuous(
+        self,
+        old_ticker: str,
+        successor_ticker: str,
+        *,
+        shares_per_old_share: float,
+        old_raw_close: float,
+        successor_raw_close: float,
+        successor_adjusted_close: float,
+    ) -> dict:
+        """합성 소수 수량의 합병 전환을 신주 상장일 종가 평가 직전에 적용한다.
+
+        소멸 종목의 마지막 수정종가 평가액을 원종가 기준 소수 주식 수로
+        해석한다. 교환비율을 적용한 신주 권리를 후속 종목 수정종가 단위로
+        바꾼다. 정수 주식 반올림과 단주 현금은 적용하지 않는다.
+        """
+        if old_ticker == successor_ticker:
+            raise PortfolioError("합병 전후 종목코드가 같습니다")
+        if old_ticker not in self.units or old_ticker not in self.last_price:
+            raise PortfolioError(f"합병 전 보유 종목과 마지막 가격이 없습니다: {old_ticker}")
+        ratio = _valid_positive(shares_per_old_share, "합병 교환비율")
+        old_raw = _valid_positive(old_raw_close, "소멸 종목 마지막 원종가")
+        successor_raw = _valid_positive(successor_raw_close, "신주 상장일 원종가")
+        successor_adjusted = _valid_positive(successor_adjusted_close, "신주 상장일 수정종가")
+        old_value = self.units[old_ticker] * self.last_price[old_ticker]
+        if not isfinite(old_value) or old_value <= 0:
+            raise PortfolioError("합병 전 보유 가치가 유효하지 않습니다")
+        old_notional_shares = old_value / old_raw
+        new_notional_shares = old_notional_shares * ratio
+        new_adjusted_units = new_notional_shares * successor_raw / successor_adjusted
+        if not isfinite(new_adjusted_units) or new_adjusted_units <= 0:
+            raise PortfolioError("합병 후 합성 수량이 유효하지 않습니다")
+        self.units.pop(old_ticker)
+        self.last_price.pop(old_ticker)
+        self.units[successor_ticker] = self.units.get(successor_ticker, 0.0) + new_adjusted_units
+        return {"old_value_at_last_close": old_value,
+                "successor_value_at_listing_close": new_notional_shares * successor_raw,
+                "continuous_entitlement_return": new_notional_shares * successor_raw / old_value - 1,
+                "successor_adjusted_units_added": new_adjusted_units}
+
     def close(
         self,
         prices: Mapping[str, float | None],

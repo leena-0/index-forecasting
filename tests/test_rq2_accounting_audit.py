@@ -42,6 +42,8 @@ class AccountingAuditTest(unittest.TestCase):
     def test_merger_cash_basis_uses_unadjusted_krx_listing_close(self):
         with TemporaryDirectory() as directory:
             day = pd.Timestamp("2024-01-03")
+            pd.DataFrame({"ISU_CD": ["000001"], "TDD_CLSPRC": [5000]}).to_parquet(
+                Path(directory) / "date=20240102.parquet", index=False)
             pd.DataFrame({"ISU_CD": ["000002"], "TDD_CLSPRC": [12345]}).to_parquet(
                 Path(directory) / "date=20240103.parquet", index=False)
             exposure = pd.DataFrame({"ticker": ["000001"], "company": ["소멸회사"],
@@ -53,8 +55,35 @@ class AccountingAuditTest(unittest.TestCase):
                                   "new_share_listing_date": [day],
                                   "fractional_cash_basis": ["successor_listing_close"],
                                   "source_url": ["https://example.org/merger"]})
-            audit = audit_merger_terms(exposure, terms, Path(directory)).iloc[0]
+            audit = audit_merger_terms(exposure, terms, Path(directory),
+                                       old_daily_dir=Path(directory)).iloc[0]
             self.assertEqual(audit["successor_listing_close"], 12345)
+            self.assertEqual(audit["settlement_price_status"], "listing_close_observed")
+            self.assertEqual(audit["old_last_active_raw_close"], 5000)
+            self.assertAlmostEqual(audit["continuous_entitlement_return"], 0.5 * 12345 / 5000 - 1)
+
+    def test_merger_audit_finds_kospi_successor_when_kosdaq_file_lacks_row(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            kosdaq, kospi = root / "kosdaq", root / "kospi"
+            kosdaq.mkdir()
+            kospi.mkdir()
+            day = pd.Timestamp("2024-01-12")
+            pd.DataFrame({"ISU_CD": ["123456"], "TDD_CLSPRC": [100]}).to_parquet(
+                kosdaq / "date=20240112.parquet", index=False)
+            pd.DataFrame({"ISU_CD": ["068270"], "TDD_CLSPRC": [196900]}).to_parquet(
+                kospi / "date=20240112.parquet", index=False)
+            exposure = pd.DataFrame({"ticker": ["091990"], "company": ["셀트리온헬스케어"],
+                                     "last_active_date": [pd.Timestamp("2023-12-15")],
+                                     "proxy_weight_before_return": [0.01],
+                                     "shares_per_old_share": [0.4492620],
+                                     "exposure_priority": ["direct_exposure_needs_settlement"]})
+            terms = pd.DataFrame({"old_ticker": ["091990"], "successor_ticker": ["068270"],
+                                  "new_share_listing_date": [day],
+                                  "fractional_cash_basis": ["successor_listing_close"],
+                                  "source_url": ["https://example.org/merger"]})
+            audit = audit_merger_terms(exposure, terms, [kosdaq, kospi]).iloc[0]
+            self.assertEqual(audit["successor_listing_close"], 196900)
             self.assertEqual(audit["settlement_price_status"], "listing_close_observed")
 
     def test_only_continuous_validated_split_is_covered_by_synthetic_units(self):
