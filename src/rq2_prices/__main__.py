@@ -226,7 +226,8 @@ def build(tickers, directory, openapi_dir, out, start, end, min_overlap, max_err
             "verified_split_bonus_events": int(len(validated_actions)) if validated_actions is not None else 0,
             "terminal_listing_review_tickers": int(len(terminal)),
             "terminal_causes_documented": int(terminal.status.eq("cause_documented").sum()),
-            "terminal_settlement_verified": int(terminal.settlement_status.eq("ratio_verified").sum()),
+            "terminal_exchange_ratios_verified": int(terminal.settlement_status.eq("ratio_verified").sum()),
+            "terminal_settlement_accounting_complete": False,
             "return_formula": "adjusted_close / previous_adjusted_close - 1",
             "fallback_formula": "KRX close / same_day_base_price - 1"}
     (out / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
