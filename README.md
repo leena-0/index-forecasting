@@ -112,6 +112,7 @@ flowchart LR
 | `manual/krx_constituents/` | KOSDAQ 150 공식 구성종목 스냅샷 129개 | (prepare 입력) |
 | `manual/events/`, `raw/events/` | KRX 공지 목록(수작업 정리)과 공지일 결합 결과 | (prepare 입력, `python -m src.events from-notices`로 다시 생성 가능) |
 | `manual/etf_pdf/` | KODEX 코스닥150 ETF 월말 보유 비중 123개 | 질문 2 기준 포트폴리오 |
+| `manual/etf_pdf_events/` | 같은 ETF의 구성종목 변경일(직전 거래일 A·적용일 B) 보유 비중 90개 (2019~2024, 46쌍) | 질문 2 기준 포트폴리오 (월말 스냅샷과 결합, `src/rq2_portfolio`, [docs/ETF_PDF.md](docs/ETF_PDF.md)) |
 | `dev_wf/` | prepare 결과: 특성·타깃(h = 5, 22)·구성종목·이벤트 구간 (기준일 2024-12-30). 테스트 평가에 쓴 자료 | `python -m src.tune --window <연도> --data-dir data/dev_wf ...` |
 | `preds/wf/` | 윈도우별 선택 모델의 예측(테스트 다음 해까지). 고른 하이퍼파라미터·편향 보정은 파일마다 `*.meta.json`에, 150개를 모은 표는 `selected_hyperparams.csv` | `python -m src.evaluate.walk_forward --preds data/preds/wf --data-dir data/dev_wf --out <새 폴더> --final` |
 | `eval/` | 테스트 평가(`walk_forward_final`)와 사후 분석(`rq1_*`) 결과 | 결과 확인용 ([docs/TEST_RESULTS.md](docs/TEST_RESULTS.md)) |
